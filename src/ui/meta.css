@@ -1,0 +1,397 @@
+/* 行动地图 / 军械库 / 联机大厅的界面层。盖在游戏画面和 HUD 菜单上面，游戏暂停时用。
+   风格跟 hud.css 一致：深色、细线、等宽数字、琥珀色高亮，不抢画面。 */
+
+.meta {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  color: var(--ink, #e8eef5);
+  font-family: var(--font-ui, "Microsoft YaHei", system-ui, sans-serif);
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(30, 62, 92, 0.55), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, rgba(94, 56, 18, 0.35), transparent 62%),
+    rgba(6, 10, 15, 0.82);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.meta[data-on] { display: flex; opacity: 1; }
+
+/* 顶部：行动代号、金币、关闭 */
+.meta-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 26px;
+  border-bottom: 1px solid rgba(150, 190, 225, 0.16);
+  background: linear-gradient(180deg, rgba(10, 18, 26, 0.9), rgba(10, 18, 26, 0.2));
+}
+
+.meta-brand { display: flex; align-items: baseline; gap: 12px; }
+.meta-brand b { font-size: 19px; letter-spacing: 0.16em; font-weight: 700; }
+.meta-brand span { font-size: 11px; letter-spacing: 0.24em; color: #7f95a8; }
+
+/* 回行动地图换个游戏：贴着标题的小链接，别比标签和金币更抢眼 */
+.meta-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #7f95a8;
+  text-decoration: none;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(150, 190, 225, 0.32);
+  transition: color 0.16s, border-color 0.16s;
+}
+.meta-other:hover { color: #eaf3fb; border-bottom-color: #d8a63c; }
+.meta-other:focus-visible { outline: 1px solid #d8a63c; outline-offset: 3px; }
+
+.meta-tabs { display: flex; gap: 6px; margin-left: 8px; }
+.meta-tab {
+  appearance: none;
+  border: 1px solid rgba(150, 190, 225, 0.2);
+  background: rgba(150, 190, 225, 0.05);
+  color: #a9bccd;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s, background 0.16s;
+}
+.meta-tab:hover { color: #eaf3fb; border-color: rgba(190, 220, 245, 0.45); }
+.meta-tab[data-cur] { color: #0d1218; background: #d8a63c; border-color: #d8a63c; font-weight: 700; }
+
+.meta-coins {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: #f0c463;
+  border: 1px solid rgba(216, 166, 60, 0.35);
+  background: rgba(216, 166, 60, 0.08);
+  padding: 6px 14px;
+}
+.meta-coins i { width: 12px; height: 12px; border-radius: 50%; background: #d8a63c; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35); }
+
+.meta-close {
+  appearance: none;
+  border: 1px solid rgba(150, 190, 225, 0.24);
+  background: transparent;
+  color: #a9bccd;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.meta-close:hover { color: #fff; border-color: #e0603c; }
+
+.meta-body { flex: 1; overflow: auto; padding: 22px 26px 30px; }
+.meta-body::-webkit-scrollbar { width: 10px; }
+.meta-body::-webkit-scrollbar-thumb { background: rgba(150, 190, 225, 0.22); }
+
+.meta-h {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  color: #8fa6ba;
+  font-weight: 400;
+}
+.meta-h b { color: #e8eef5; font-size: 15px; letter-spacing: 0.14em; }
+.meta-h::after { content: ""; flex: 1; height: 1px; background: rgba(150, 190, 225, 0.16); }
+
+/* 行动卡片 */
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+
+.mission {
+  position: relative;
+  text-align: left;
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  border: 1px solid rgba(150, 190, 225, 0.2);
+  background: linear-gradient(160deg, rgba(24, 38, 52, 0.9), rgba(12, 18, 25, 0.9));
+  padding: 16px 16px 14px;
+  cursor: pointer;
+  transition: border-color 0.16s, transform 0.16s;
+  overflow: hidden;
+}
+.mission::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #3d6f96;
+}
+.mission:hover { border-color: rgba(190, 220, 245, 0.5); transform: translateY(-2px); }
+.mission[data-sel] { border-color: #d8a63c; box-shadow: 0 0 0 1px rgba(216, 166, 60, 0.4), 0 12px 28px rgba(0, 0, 0, 0.4); }
+.mission[data-sel]::before { background: #d8a63c; }
+.mission[data-locked] { cursor: not-allowed; opacity: 0.55; }
+.mission[data-locked]::before { background: #6c7a86; }
+
+.mission-code { font-size: 11px; letter-spacing: 0.2em; color: #8fa6ba; }
+.mission-name { font-size: 19px; font-weight: 700; margin: 6px 0 2px; letter-spacing: 0.04em; }
+.mission-map { font-size: 12px; color: #d8a63c; letter-spacing: 0.1em; }
+.mission-brief { font-size: 12.5px; line-height: 1.65; color: #a4b6c6; margin: 10px 0 12px; min-height: 62px; }
+.mission-foot { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: #8fa6ba; }
+.mission-tag { border: 1px solid rgba(150, 190, 225, 0.3); padding: 2px 8px; letter-spacing: 0.1em; }
+.mission-tag[data-hi] { color: #e2725b; border-color: rgba(226, 114, 91, 0.5); }
+.mission-lock { margin-left: auto; color: #e2a45b; letter-spacing: 0.08em; }
+.mission-best { margin-left: auto; font-variant-numeric: tabular-nums; color: #7fd0a3; }
+.mission-thumb { position: absolute; right: -10px; top: -10px; font-size: 74px; font-weight: 800; color: rgba(150, 190, 225, 0.07); letter-spacing: -0.05em; }
+
+.meta-actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+.meta-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  padding: 11px 26px;
+  cursor: pointer;
+  border: 1px solid rgba(150, 190, 225, 0.3);
+  background: rgba(150, 190, 225, 0.06);
+  color: #d6e4f0;
+}
+.meta-btn:hover { border-color: rgba(210, 235, 255, 0.6); color: #fff; }
+.meta-btn[data-primary] { background: #d8a63c; border-color: #d8a63c; color: #0d1218; font-weight: 700; }
+.meta-btn[data-primary]:hover { background: #eebc52; }
+.meta-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.meta-hint { font-size: 12px; color: #8fa6ba; }
+.meta-hint b { color: #f0c463; font-weight: 600; }
+
+/* 军械库 */
+.ars-layout { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+.ars-list { display: flex; flex-direction: column; gap: 8px; }
+.ars-item {
+  text-align: left;
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  border: 1px solid rgba(150, 190, 225, 0.18);
+  background: rgba(16, 25, 34, 0.8);
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ars-item:hover { border-color: rgba(190, 220, 245, 0.45); }
+.ars-item[data-sel] { border-color: #d8a63c; background: rgba(216, 166, 60, 0.08); }
+.ars-item b { font-size: 15px; letter-spacing: 0.08em; }
+.ars-item small { display: block; font-size: 11px; color: #8fa6ba; letter-spacing: 0.1em; margin-top: 2px; }
+.ars-item .ars-price { margin-left: auto; font-size: 12px; color: #f0c463; font-variant-numeric: tabular-nums; }
+.ars-item[data-locked] .ars-price { color: #e2725b; }
+.ars-item[data-owned] .ars-price { color: #7fd0a3; }
+
+.ars-panel { border: 1px solid rgba(150, 190, 225, 0.18); background: rgba(12, 19, 26, 0.85); padding: 18px; }
+.ars-title { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.ars-title b { font-size: 22px; letter-spacing: 0.08em; }
+.ars-title span { font-size: 12px; color: #d8a63c; letter-spacing: 0.16em; }
+.ars-desc { font-size: 12.5px; color: #a4b6c6; line-height: 1.6; margin: 0 0 14px; }
+.ars-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.ars-stat { border: 1px solid rgba(150, 190, 225, 0.14); padding: 9px 11px; background: rgba(150, 190, 225, 0.04); }
+.ars-stat dt { font-size: 10.5px; letter-spacing: 0.14em; color: #8fa6ba; }
+.ars-stat dd { margin: 4px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+
+.ars-upg { display: flex; flex-direction: column; gap: 8px; }
+.ars-upg-row {
+  display: grid;
+  grid-template-columns: 76px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(150, 190, 225, 0.14);
+  padding: 10px 12px;
+}
+.ars-upg-row b { font-size: 13px; letter-spacing: 0.1em; }
+.ars-pips { display: flex; gap: 5px; }
+.ars-pips i { width: 22px; height: 5px; background: rgba(150, 190, 225, 0.2); }
+.ars-pips i[data-on] { background: #d8a63c; }
+.ars-upg-val { font-size: 11.5px; color: #7fd0a3; font-variant-numeric: tabular-nums; }
+.ars-upg-row .meta-btn { padding: 7px 16px; font-size: 12px; }
+
+/* 角色：金币买外观。左边一列角色卡（带色块缩略），右边是那套衣服的正面示意图和买/换按钮 */
+.char-layout { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+.char-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.char-item {
+  text-align: left;
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  border: 1px solid rgba(150, 190, 225, 0.18);
+  background: rgba(16, 25, 34, 0.8);
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.char-item:hover { border-color: rgba(190, 220, 245, 0.45); }
+.char-item[data-sel] { border-color: #d8a63c; background: rgba(216, 166, 60, 0.08); }
+.char-item b { font-size: 14px; letter-spacing: 0.08em; }
+.char-item small { display: block; font-size: 11px; color: #8fa6ba; letter-spacing: 0.08em; margin-top: 2px; }
+.char-meta { min-width: 0; }
+.char-price { margin-left: auto; font-size: 12px; color: #f0c463; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.char-item[data-locked] .char-price { color: #e2725b; }
+.char-item[data-owned] .char-price { color: #7fd0a3; }
+/* 缩略：一个头 + 一个身子，颜色来自角色自己的 look */
+.char-thumb { position: relative; width: 34px; height: 40px; flex: none; }
+.char-thumb i { position: absolute; left: 11px; top: 0; width: 13px; height: 13px; background: var(--c3); border-radius: 3px 3px 1px 1px; }
+.char-thumb b { position: absolute; left: 3px; top: 15px; width: 29px; height: 25px; background: var(--c1); border-top: 8px solid var(--c2); }
+/* 有真实模型的项：缩略图与预览位换成 WebGL 渲染结果 */
+.char-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: brightness(1.18) drop-shadow(0 0 2px rgba(0,0,0,0.55)); }
+.char-3d { position: absolute; inset: 0; }
+.char-3d canvas { display: block; width: 100%; height: 100%; }
+
+.char-panel { border: 1px solid rgba(150, 190, 225, 0.18); background: rgba(12, 19, 26, 0.85); padding: 18px; }
+/* 正面示意：头、面罩、躯干、背心、腿、靴，绝对定位拼起来；颜色由内联 --c1..--c6 给 */
+.char-stage {
+  position: relative;
+  width: 150px;
+  height: 214px;
+  margin: 4px auto 16px;
+  background:
+    radial-gradient(ellipse at 50% 92%, rgba(150, 190, 225, 0.16), transparent 62%),
+    rgba(150, 190, 225, 0.03);
+  border: 1px solid rgba(150, 190, 225, 0.1);
+}
+.char-stage i { position: absolute; display: block; }
+.cf-head { left: 61px; top: 20px; width: 28px; height: 28px; background: var(--c5); }
+.cf-visor { left: 58px; top: 30px; width: 34px; height: 7px; background: var(--c6); }
+.cf-torso { left: 51px; top: 52px; width: 48px; height: 78px; background: var(--c1); box-shadow: 0 0 0 1px rgba(0,0,0,0.35) inset; }
+.cf-vest { left: 47px; top: 78px; width: 56px; height: 22px; background: var(--c2); }
+.cf-arm { top: 54px; width: 13px; height: 66px; background: var(--c1); opacity: 0.86; }
+.cf-legs { left: 55px; top: 130px; width: 40px; height: 57px; background: var(--c4); }
+.cf-boot { left: 51px; top: 187px; width: 48px; height: 12px; background: #16181b; }
+.char-swatches { grid-template-columns: repeat(3, 1fr); }
+.char-swatches dd { font-size: 13px; }
+.char-swatches dd i { display: block; width: 100%; height: 12px; }
+
+/* 联机 */
+.net-layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+.net-col { border: 1px solid rgba(150, 190, 225, 0.18); background: rgba(12, 19, 26, 0.85); padding: 16px; }
+.net-col h3 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.2em; color: #8fa6ba; font-weight: 400; }
+.net-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.net-field label { font-size: 11px; letter-spacing: 0.14em; color: #8fa6ba; }
+.net-field input {
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  padding: 9px 11px;
+  color: #eaf3fb;
+  background: rgba(6, 11, 16, 0.9);
+  border: 1px solid rgba(150, 190, 225, 0.24);
+}
+.net-field input:focus { outline: none; border-color: #d8a63c; }
+.net-modes { display: flex; gap: 6px; }
+.net-modes button {
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  padding: 8px 0;
+  color: #a9bccd;
+  background: rgba(150, 190, 225, 0.05);
+  border: 1px solid rgba(150, 190, 225, 0.2);
+  cursor: pointer;
+}
+.net-modes button[data-cur] { color: #0d1218; background: #d8a63c; border-color: #d8a63c; font-weight: 700; }
+.net-rows { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.net-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid rgba(150, 190, 225, 0.12); background: rgba(150, 190, 225, 0.03); }
+.net-row i { width: 8px; height: 8px; border-radius: 50%; background: #4b5a68; }
+.net-row[data-me] i { background: #7fd0a3; }
+.net-row[data-ready] i { background: #d8a63c; }
+.net-row span { flex: 1; }
+.net-row small { color: #8fa6ba; font-size: 11px; }
+.net-status { margin-top: 12px; font-size: 12px; line-height: 1.6; color: #a4b6c6; border-left: 2px solid #d8a63c; padding-left: 10px; min-height: 34px; }
+.net-status b { color: #f0c463; }
+.net-code { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.3em; color: #f0c463; font-size: 22px; }
+
+/* 结算 */
+.meta-result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 12, 0.7);
+}
+.meta-result-card { width: min(520px, 92vw); border: 1px solid rgba(216, 166, 60, 0.5); background: rgba(10, 16, 22, 0.96); padding: 26px 26px 22px; }
+.meta-result-card h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: 0.1em; }
+.meta-result-card p { margin: 0 0 18px; font-size: 12px; letter-spacing: 0.18em; color: #8fa6ba; }
+.meta-result-card dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 0 20px; }
+.meta-result-card dl div { border: 1px solid rgba(150, 190, 225, 0.14); padding: 10px 12px; }
+.meta-result-card dt { font-size: 11px; letter-spacing: 0.14em; color: #8fa6ba; }
+.meta-result-card dd { margin: 4px 0 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+.meta-result-card dd[data-gold] { color: #f0c463; }
+
+.meta-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; background: rgba(10, 18, 25, 0.95); border: 1px solid rgba(216, 166, 60, 0.5); color: #f0c463; font-size: 13px; letter-spacing: 0.08em; padding: 10px 18px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.meta-toast[data-on] { opacity: 1; }
+
+/* 手机和平板：页签挪到第二行（横向能滚），顶栏折行，按钮放大到手指点得准的尺寸 */
+@media (max-width: 900px) {
+  .ars-layout, .net-layout, .char-layout { grid-template-columns: minmax(0, 1fr); }
+
+  .meta-top {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      calc(14px + env(safe-area-inset-right))
+      10px
+      calc(14px + env(safe-area-inset-left));
+  }
+  .meta-brand b { font-size: 16px; white-space: nowrap; }
+  .meta-brand span { display: none; }
+  .meta-other { font-size: 11px; letter-spacing: 0.06em; }
+  .meta-coins { font-size: 14px; padding: 5px 10px; }
+  .meta-close { padding: 10px 14px; min-height: 40px; }
+
+  .meta-tabs {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .meta-tabs::-webkit-scrollbar { display: none; }
+  .meta-tab { flex: none; padding: 9px 14px; min-height: 40px; }
+
+  .meta-body {
+    padding:
+      12px
+      calc(14px + env(safe-area-inset-right))
+      calc(20px + env(safe-area-inset-bottom))
+      calc(14px + env(safe-area-inset-left));
+  }
+
+  .meta-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .mission { padding: 13px 13px 12px; }
+  .mission-brief { min-height: 0; font-size: 12.5px; }
+  .mission-thumb { font-size: 56px; }
+  .meta-btn { min-height: 44px; padding: 11px 18px; }
+  .meta-actions { gap: 8px; }
+
+  /* 结算卡在矮屏上可能比视口还高：边框盒算进内边距，格子改成随宽度铺开、少占一行 */
+  .meta-result { padding: 14px; }
+  .meta-result-card { box-sizing: border-box; max-height: 92vh; overflow: auto; padding: 18px 18px 16px; }
+  .meta-result-card dl { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
+
+/* 撤离演出时把战斗 HUD 收起来，只留横幅 */
+.hud[data-cine] .hud-top,
+.hud[data-cine] .hud-tr,
+.hud[data-cine] .hud-center,
+.hud[data-cine] .hud-health,
+.hud[data-cine] .hud-br,
+.hud[data-cine] .hud-ticker { opacity: 0; transition: opacity 0.5s ease; }

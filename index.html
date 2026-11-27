@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover：刘海屏横屏时让画面铺到屏幕边缘，HUD 边距自己加 env(safe-area-inset-*)；
+       user-scalable=no：玩的时候捏合缩放会把整个 HUD 放大，中途退不回来 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>零号码头 DOCK ZERO</title>
+  <!-- 没有图标：声明一个空的，浏览器就不去请求站点根目录的 /favicon.ico（子路径部署时那是 404） -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/ui/tokens.css">
+  <link rel="stylesheet" href="/src/ui/hud.css">
+  <link rel="stylesheet" href="/src/ui/page.css">
+  <link rel="stylesheet" href="/src/ui/meta.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

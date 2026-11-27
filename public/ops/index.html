@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>战区地图 · OPERATIONS</title>
+<link rel="icon" href="data:,">
+<!--
+  行动入口页：一张程序化地形图，上面钉着几个行动点。
+  底图不打网络：高程、海面、矿脉、山体阴影全在浏览器里算（见 renderTerrain）。
+  点地图上的钉子或左侧目录 → 下方出简报 → 部署。
+-->
+<style>
+  :root {
+    --bg: #05080b;
+    --ink: #e9eef4;
+    --dim: #8b98a5;
+    --line: rgba(233, 238, 244, 0.14);
+    --panel: rgba(9, 13, 17, 0.72);
+    --accent: #f0a63c;
+    --ok: #5fd07a;
+    --risk: #e8613f;
+    --sans: "Barlow Condensed", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", Consolas, "SF Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  /* 画布按窗口比例创建，再拉满容器：比例一致所以不会变形 */
+  #terrain {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; opacity: 0; transition: opacity 1.1s ease;
+  }
+  #terrain.on { opacity: 1; }
+
+  /* 压暗四角 + 细网纹，让白钉子和文字浮起来 */
+  .veil {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(130% 100% at 45% 42%, transparent 42%, rgba(3, 6, 9, 0.42) 82%, rgba(3, 6, 9, 0.72) 100%),
+      linear-gradient(to bottom, rgba(3, 6, 9, 0.55), transparent 18%, transparent 84%, rgba(3, 6, 9, 0.72));
+  }
+  .grain {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0.16; mix-blend-mode: overlay;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 3px);
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .top {
+    position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center;
+    justify-content: space-between; gap: 16px; padding: 18px 24px; pointer-events: none;
+  }
+  .top b { font-size: 13px; letter-spacing: 0.22em; font-weight: 600; }
+  .top .side { display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.08em; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+  /* ---------- 左侧行动目录 ---------- */
+  .ops {
+    position: absolute; top: 74px; left: 24px; width: 296px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ops h2 {
+    margin: 0 0 2px; font-size: 10px; letter-spacing: 0.3em; color: var(--dim);
+    font-weight: 600; text-transform: uppercase;
+  }
+  .row {
+    display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px;
+    padding: 11px 12px; border: 1px solid var(--line); border-left: 2px solid transparent;
+    background: var(--panel); backdrop-filter: blur(9px); cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, transform 0.18s;
+  }
+  .row:hover { background: rgba(16, 22, 28, 0.86); transform: translateX(2px); }
+  .row.on { border-left-color: var(--accent); background: rgba(20, 26, 32, 0.92); }
+  .row .tick { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; }
+  .row .tick svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .row.done .tick { color: var(--ok); }
+  .row.todo .tick { color: rgba(233, 238, 244, 0.28); }
+  .row .name { display: block; font-size: 16px; letter-spacing: 0.04em; line-height: 1.15; }
+  .row .sub { display: block; font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.05em; margin-top: 3px; }
+  .row .st { font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.06em; white-space: nowrap; }
+  .row.done .st { color: var(--ok); }
+  .row.on .st { color: var(--accent); }
+
+  /* ---------- 地图上的钉子 ---------- */
+  .mk {
+    position: absolute; transform: translate(-50%, -50%); cursor: pointer;
+    display: grid; place-items: center; gap: 6px; padding: 6px;
+    color: #f4f8fb; filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.9));
+    transition: transform 0.2s;
+  }
+  .mk svg { width: 34px; height: 34px; display: block; }
+  .mk:hover { transform: translate(-50%, -50%) scale(1.12); }
+  .mk .lbl {
+    font-size: 12px; letter-spacing: 0.16em; white-space: nowrap;
+    padding: 2px 7px; background: rgba(4, 7, 10, 0.78); border: 1px solid var(--line);
+    opacity: 0; transform: translateY(-3px); transition: opacity 0.18s, transform 0.18s;
+  }
+  .mk:hover .lbl, .mk.on .lbl { opacity: 1; transform: translateY(0); }
+  .mk.on { color: var(--accent); }
+  .mk.on::before {
+    content: ""; position: absolute; width: 64px; height: 64px; border-radius: 50%;
+    border: 1px solid currentColor; opacity: 0.5; animation: ping 2.2s ease-out infinite;
+  }
+  @keyframes ping {
+    0% { transform: scale(0.55); opacity: 0.55; }
+    70% { transform: scale(1.25); opacity: 0; }
+    100% { opacity: 0; }
+  }
+
+  /* ---------- 简报 ---------- */
+  .brief {
+    position: absolute; left: 24px; bottom: 62px; width: 420px; padding: 16px 18px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--accent);
+    backdrop-filter: blur(10px); opacity: 0; transform: translateY(10px); pointer-events: none;
+    transition: opacity 0.22s, transform 0.22s;
+  }
+  .brief.on { opacity: 1; transform: none; pointer-events: auto; }
+  .brief .code { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--accent); }
+  .brief h3 { margin: 6px 0 2px; font-size: 26px; letter-spacing: 0.03em; font-weight: 600; line-height: 1.1; }
+  .brief .en { font-family: var(--mono); font-size: 10px; letter-spacing: 0.28em; color: var(--dim); }
+  .brief p { margin: 10px 0 12px; font-size: 13.5px; line-height: 1.62; color: #c6d0da; }
+  .brief ul { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 5px; }
+  .brief li { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.03em; }
+  .brief li b { color: #a9b6c3; font-weight: 400; }
+  .brief .fan { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 11px 0; border: 0; cursor: pointer; font-family: var(--sans);
+    font-size: 14px; letter-spacing: 0.26em; background: var(--accent); color: #100b03; font-weight: 600;
+    transition: filter 0.16s, transform 0.16s;
+  }
+  .btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .btn.ghost { flex: 0 0 88px; background: transparent; color: var(--dim); border: 1px solid var(--line); letter-spacing: 0.14em; font-weight: 400; }
+
+  /* ---------- 底部罗盘条 ---------- */
+  .compass {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 40px; overflow: hidden;
+    border-top: 1px solid var(--line); background: rgba(3, 6, 9, 0.82); backdrop-filter: blur(6px);
+  }
+  .compass canvas { width: 100%; height: 100%; display: block; }
+  .hint {
+    position: absolute; right: 24px; bottom: 54px; font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.1em; color: var(--dim); text-align: right; line-height: 1.9;
+  }
+  .hint kbd {
+    font-family: var(--mono); font-size: 9px; padding: 1px 5px; margin-right: 3px;
+    border: 1px solid var(--line); border-radius: 2px; color: #b6c2ce;
+  }
+
+  @media (max-width: 760px) {
+    /* 竖屏手机上顶栏右侧三格会挤成三列竖排：只留时钟，经纬度收掉 */
+    .top { padding: 14px 16px; }
+    .top b { font-size: 12px; letter-spacing: 0.16em; }
+    .top .side { gap: 10px; font-size: 10px; white-space: nowrap; }
+    .top .side > span:last-child { display: none; }
+    .ops { width: calc(100vw - 32px); left: 16px; top: 62px; }
+    .brief { width: calc(100vw - 32px); left: 16px; bottom: 52px; max-height: calc(100vh - 120px); overflow-y: auto; }
+    .brief p { font-size: 12.5px; }
+    .row { padding: 13px 12px; }        /* 手指点得准：整行 50 像素上下 */
+    .btn { padding: 14px 0; font-size: 15px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="terrain" width="1280" height="720"></canvas>
+  <div class="veil"></div>
+  <div class="grain"></div>
+
+  <div class="top">
+    <b>战区地图 · OPERATIONS</b>
+    <div class="side">
+      <span><span class="dot"></span> 链路正常</span>
+      <span id="clock">--:--</span>
+      <span>51°14′N 001°26′E</span>
+    </div>
+  </div>
+
+  <aside class="ops">
+    <h2>行动目录</h2>
+    <div id="list"></div>
+  </aside>
+
+  <div id="marks"></div>
+
+  <section class="brief" id="brief">
+    <div class="code" id="b-code"></div>
+    <h3 id="b-name"></h3>
+    <div class="en" id="b-en"></div>
+    <p id="b-desc"></p>
+    <ul id="b-meta"></ul>
+    <div class="fan">
+      <button class="btn" id="b-go">部 署</button>
+      <button class="btn ghost" id="b-close">返回</button>
+    </div>
+  </section>
+
+  <div class="hint">
+    <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 选择</div>
+    <div><kbd>Enter</kbd> 部署 · <kbd>Esc</kbd> 返回</div>
+  </div>
+
+  <div class="compass"><canvas id="rose"></canvas></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 行动表：新加一作就在这里加一条 ----------
+  const OPS = [
+    {
+      id: 'hound',
+      code: '行动 01',
+      name: '港口猎犬',
+      en: 'SALT LINE',
+      desc: '港口安防网失控，三台中继器被机器狗与无人机接管。切断三处上行链路，再从栈桥登船。',
+      meta: [['敌方', '机器狗 · 无人机'], ['目标', '切断 3 处中继'], ['撤离', '栈桥登船']],
+      href: '/ops/hound.html',
+      mk: { x: 74, y: 52 },
+      icon: 'dog',
+      done: false,
+      state: '未部署',
+    },
+    {
+      id: 'dock',
+      code: '行动 02',
+      name: '零号码头',
+      en: 'DOCK ZERO',
+      desc: '夜袭码头、暴雨强攻、集装箱迷阵。肃清区域后小队登机，撤离点会起绿烟——坪区可能已经埋了雷。',
+      meta: [['敌方', '武装人员 · 无人机'], ['目标', '肃清 5 个区域'], ['撤离', '直升机']],
+      href: '/fps/',
+      mk: { x: 44, y: 68 },
+      icon: 'dock',
+      done: false,
+      state: '未部署',
+    },
+    {
+      id: 'chars',
+      code: '档案',
+      name: '作战人员库',
+      en: 'PERSONNEL',
+      desc: '二十个带骨骼动画的角色底模，6k–67k 面，全部 CC0。每人只带走路与跑步两套动作，可以直接拖进引擎。挑出想要的外观，再决定放进哪张图当敌兵或联机化身。',
+      meta: [['数量', '20 个角色'], ['动作', 'walk / run'], ['用途', '敌兵 · 化身']],
+      href: '/ops/chars.html',
+      mk: { x: 63, y: 34 },
+      icon: 'chars',
+      go: '查 看',
+      done: false,
+      state: '档案',
+    },
+  ];
+
+  // ---------- 零号码头的进度存在本机 localStorage，读出来钉在目录上 ----------
+  const DOCK_KEY = 'dockzero.profile.v1';
+  try {
+    const raw = JSON.parse(localStorage.getItem(DOCK_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      const cleared = Object.values(raw.best && typeof raw.best === 'object' ? raw.best : {})
+        .filter((b) => b && (b.clears || 0) > 0).length;
+      const dock = OPS.find((o) => o.id === 'dock');
+      if (cleared > 0) { dock.done = true; dock.state = `已肃清 ${cleared}/3`; }
+      else { dock.state = `金币 ${Math.round(raw.coins || 0)}`; }
+    }
+  } catch { /* 存坏了就当没有 */ }
+
+  const ICONS = {
+    // 侧视机器狗：躯干 + 颈 + 头 + 吻 + 耳 + 尾 + 四条腿，34px 下也认得出
+    dog: `<rect x="5" y="8.8" width="11.4" height="5.2" rx="1.1" fill="currentColor"/>
+      <polygon points="15.4,9.2 18,6 21.2,6 21.2,10.2 15.4,10.6" fill="currentColor"/>
+      <polygon points="17.9,6.2 18.7,3.3 19.6,6.2" fill="currentColor"/>
+      <rect x="21.2" y="7.5" width="2.5" height="1.8" fill="currentColor"/>
+      <polygon points="5.7,9.4 2,5.1 3.4,4.2 6.7,8.8" fill="currentColor"/>
+      <rect x="6.3" y="13.7" width="1.9" height="5.4" fill="currentColor"/>
+      <rect x="9.1" y="13.7" width="1.9" height="5.4" fill="currentColor"/>
+      <rect x="12.5" y="13.7" width="1.9" height="5.4" fill="currentColor"/>
+      <rect x="14.9" y="13.7" width="1.9" height="5.4" fill="currentColor"/>`,
+    // 码头：坡屋顶仓库 + 三扇卷帘门，比三根横条更像"堆场"
+    dock: `<polygon points="12,3.2 23,10.4 1,10.4" fill="currentColor"/>
+      <rect x="3.2" y="10.4" width="17.6" height="9.4" fill="currentColor"/>
+      <rect x="6" y="13" width="3" height="6.8" fill="#05080b"/>
+      <rect x="10.6" y="13" width="3" height="6.8" fill="#05080b"/>
+      <rect x="15.2" y="13" width="3" height="6.8" fill="#05080b"/>
+      `,
+    // 人形：头 + 肩 + 躯干 + 两臂 + 两腿，档案卡用
+    chars: `<circle cx="12" cy="4.6" r="2.7" fill="currentColor"/>
+      <rect x="8.6" y="8.2" width="6.8" height="6.4" rx="1.6" fill="currentColor"/>
+      <rect x="5.6" y="9" width="2.2" height="5.6" rx="1" fill="currentColor"/>
+      <rect x="16.2" y="9" width="2.2" height="5.6" rx="1" fill="currentColor"/>
+      <rect x="9.4" y="14.2" width="2.4" height="6.6" rx="1" fill="currentColor"/>
+      <rect x="12.2" y="14.2" width="2.4" height="6.6" rx="1" fill="currentColor"/>`,
+  };
+  const TICK_DONE = '<svg viewBox="0 0 24 24"><path d="M4 12.5 9.4 18 20 6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const TICK_TODO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></svg>';
+
+  const $ = (s) => document.querySelector(s);
+  const listEl = $('#list'), marksEl = $('#marks'), briefEl = $('#brief');
+  let cur = -1;
+
+  // 目录行
+  OPS.forEach((op, i) => {
+    const row = document.createElement('div');
+    row.className = `row ${op.done ? 'done' : 'todo'}`;
+    row.innerHTML = `<span class="tick">${op.done ? TICK_DONE : TICK_TODO}</span>
+      <span><span class="name">${op.name}</span><span class="sub">${op.code} · ${op.en}</span></span>
+      <span class="st">${op.state}</span>`;
+    row.addEventListener('click', () => select(i));
+    row.addEventListener('dblclick', () => deploy(i));
+    listEl.appendChild(row);
+    op.row = row;
+  });
+
+  // 地图钉子
+  OPS.forEach((op, i) => {
+    const mk = document.createElement('div');
+    mk.className = 'mk';
+    mk.style.left = op.mk.x + '%';
+    mk.style.top = op.mk.y + '%';
+    mk.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[op.icon]}</svg><span class="lbl">${op.name}</span>`;
+    mk.addEventListener('click', () => select(i));
+    mk.addEventListener('dblclick', () => deploy(i));
+    marksEl.appendChild(mk);
+    op.mk_el = mk;
+  });
+
+  function select(i) {
+    cur = i;
+    OPS.forEach((op, k) => {
+      op.row.classList.toggle('on', k === i);
+      op.mk_el.classList.toggle('on', k === i);
+    });
+    const op = OPS[i];
+    $('#b-code').textContent = op.code;
+    $('#b-name').textContent = op.name;
+    $('#b-en').textContent = op.en;
+    $('#b-desc').textContent = op.desc;
+    $('#b-meta').innerHTML = op.meta.map(([k, v]) => `<li>${k} — <b>${v}</b></li>`).join('');
+    $('#b-go').textContent = op.go || '部 署';
+    briefEl.classList.add('on');
+  }
+
+  function clear() {
+    cur = -1;
+    briefEl.classList.remove('on');
+    OPS.forEach((op) => { op.row.classList.remove('on'); op.mk_el.classList.remove('on'); });
+  }
+
+  function deploy(i) {
+    if (i < 0) return;
+    location.href = OPS[i].href;
+  }
+
+  $('#b-go').addEventListener('click', () => deploy(cur));
+  $('#b-close').addEventListener('click', clear);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') clear();
+    if (e.key === 'Enter' && cur >= 0) deploy(cur);
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= OPS.length) select(Number(e.key) - 1);
+  });
+
+  // 时钟
+  const pad = (n) => String(n).padStart(2, '0');
+  const tickClock = () => {
+    const d = new Date();
+    $('#clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())} LOCAL`;
+  };
+  tickClock();
+  setInterval(tickClock, 15000);
+
+  // ---------- 地形底图：GPU 端程序化地形 ----------
+  // 2D 逐像素做不出岩石质感（放大了就是一团雾），这里改在片元着色器里算：
+  // 高程 → 法线 → 单向光 + 天光 + 水面反光 + 云影。渲染一次就停，不做动画。
+  const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
+
+  const FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uAR;
+uniform float uExag;
+
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash(i), b = hash(i + vec2(1.0, 0.0));
+  float c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm2(vec2 p){ return (noise(p) * 0.5 + noise(p * 2.03 + vec2(11.3, 5.7)) * 0.25) / 0.75; }
+float fbm3(vec2 p){
+  float s = 0.0, a = 0.5, n = 0.0;
+  for (int i = 0; i < 3; i++) { s += a * noise(p); n += a; p = p * 2.03 + vec2(11.3, 5.7); a *= 0.5; }
+  return s / n;
+}
+float fbm4(vec2 p){
+  float s = 0.0, a = 0.5, n = 0.0;
+  for (int i = 0; i < 4; i++) { s += a * noise(p); n += a; p = p * 2.03 + vec2(11.3, 5.7); a *= 0.5; }
+  return s / n;
+}
+float ridged4(vec2 p){
+  float s = 0.0, a = 0.5, n = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float v = 1.0 - abs(noise(p) * 2.0 - 1.0);
+    s += a * v * v; n += a; p = p * 2.07 + vec2(7.1, 13.9); a *= 0.5;
+  }
+  return s / n;
+}
+
+// 高程：> 0 陆地，< 0 海。uv 是 0..1，噪声坐标乘 uAR 保证不被拉伸
+float H(vec2 uv){
+  vec2 n = uv * vec2(uAR, 1.0);
+  vec2 w = n + vec2(fbm2(n * 2.2) - 0.5, fbm2(n * 2.2 + 5.3) - 0.5) * 0.3;
+  float tilt = 1.0 - (uv.x * 0.5 + uv.y * 0.95) * 0.44;
+  float h = fbm4(w * 1.7 + vec2(2.3, 7.1)) * 0.86 + tilt * 0.46 - 0.6;
+  float belt = smoothstep(0.52, 0.74, fbm3(w * 1.3 + vec2(31.0, 13.0)));
+  h += ridged4(w * 3.0) * 0.1 * belt * smoothstep(0.0, 0.2, h);
+  h += (fbm3(n * 6.0) - 0.5) * 0.05;
+  h += (fbm3(n * 16.0) - 0.5) * 0.018;
+  return h;
+}
+
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 n = uv * vec2(uAR, 1.0);
+  float ex = 0.9 / uRes.x, ey = 0.9 / uRes.y;
+
+  float h = H(uv);
+  // 前向差分求坡度（比中心差分少两次整体求值）
+  float hx = H(uv + vec2(ex, 0.0)) - h;
+  float hy = H(uv + vec2(0.0, ey)) - h;
+  vec3 nrm = normalize(vec3(-hx * uExag, -hy * uExag, 1.0));
+
+  vec3 L = normalize(vec3(-0.56, -0.60, 0.57));
+  float sh = clamp(dot(nrm, L), 0.0, 1.0);
+  float slope = clamp(length(vec2(hx, hy)) * 30.0, 0.0, 1.0);
+  vec3 col;
+
+  if (h < 0.0) {
+    // ---- 海 ----
+    float depth = clamp(-h / 0.55, 0.0, 1.0);
+    col = mix(vec3(0.062, 0.095, 0.115), vec3(0.008, 0.015, 0.024), depth);
+    // 水面法线：用两层噪声当波纹，才有反光碎光，不是一块死水
+    float r1 = fbm3(n * 85.0);
+    float r2 = fbm3(n * 85.0 + vec2(37.0, 11.0));
+    vec3 wnrm = normalize(vec3((r1 - 0.5) * 0.45, (r2 - 0.5) * 0.45, 1.0));
+    float spec = pow(max(dot(wnrm, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 90.0);
+    col += spec * 0.42;
+    col += (r1 - 0.5) * 0.02;
+    float foam = 1.0 - smoothstep(0.0, 0.0016, -h);
+    col = mix(col, vec3(0.42, 0.48, 0.50), foam * 0.55);
+  } else {
+    // ---- 陆 ----
+    float t = smoothstep(0.0, 0.30, h);
+    float zone = fbm3(n * 2.2 + vec2(61.0, 29.0));
+    vec3 low = mix(vec3(0.125, 0.155, 0.160), vec3(0.155, 0.170, 0.172), zone);
+    vec3 hi = mix(vec3(0.235, 0.255, 0.275), vec3(0.205, 0.245, 0.285), zone);
+    col = mix(low, hi, t);
+    // 暗红矿脉
+    float vein = fbm3(n * 3.0 + vec2(13.0, 9.0));
+    col = mix(col, vec3(0.26, 0.10, 0.09), smoothstep(0.60, 0.78, vein) * 0.30);
+    // 盐壳 / 火山灰
+    float ash = smoothstep(0.66, 0.90, fbm3(n * 5.2 + vec2(21.0, 3.0))) * smoothstep(0.10, 0.30, h);
+    col = mix(col, vec3(0.40, 0.44, 0.46), ash * 0.30);
+    // 光照：环境 + 定向 + 陡坡岩石颗粒
+    float diff = 0.22 + 1.02 * sh;
+    float rough = fbm3(n * 170.0) - 0.5;
+    diff *= 1.0 + rough * 0.45 * slope;
+    col *= diff;
+    // 天光：受光的高处偏冷白
+    col += vec3(0.09, 0.11, 0.13) * pow(sh, 5.0) * (0.25 + 0.75 * t);
+    // 陡坡擦亮
+    col += vec3(0.55, 0.60, 0.64) * pow(max(dot(nrm, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 22.0) * slope * 0.35;
+    // 贴岸崖影
+    col *= 1.0 - (1.0 - smoothstep(0.0, 0.012, h)) * 0.40;
+  }
+
+  // 等高线：直接拿高程取等值线，跟山体阴影天然对齐；用 fwidth 做抗锯齿，细而不断
+  float ci = h * 17.0;
+  float band = abs(fract(ci) - 0.5) * 2.0;
+  // 抗锯齿宽度：等高线密度 × 每像素坡度，等价于 fwidth(ci)，但 WebGL1 里不用扩展
+  float aa = 17.0 * length(vec2(hx, hy)) * 0.9 + 0.002;
+  float line = 1.0 - smoothstep(0.08, 0.08 + aa, band);
+  float landMask = smoothstep(-0.004, 0.004, h);
+  // 每 5 根加深一根，读起来有主次
+  float major = 1.0 - smoothstep(0.02, 0.02 + aa, abs(fract(ci * 0.2) - 0.5) * 2.0);
+  col += vec3(0.30, 0.35, 0.38) * line * landMask * (0.085 + 0.13 * major);
+
+  // 经纬网：极淡，只在深色处露头
+  vec2 gr = abs(fract(n * 6.0) - 0.5) * 2.0;
+  float gl2 = 1.0 - smoothstep(0.0, 0.01, min(gr.x, gr.y));
+  col += vec3(0.35, 0.42, 0.48) * gl2 * 0.045;
+
+
+  // 暗角
+  float vig = smoothstep(1.30, 0.32, length((uv - 0.5) * vec2(1.12, 1.0)));
+  col *= mix(0.52, 1.0, vig);
+  // 颗粒
+  col += (hash(gl_FragCoord.xy) - 0.5) * 0.014;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+  function initTerrain() {
+    const cv = $('#terrain');
+    const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, alpha: false });
+    if (!gl) return;                        // 没 WebGL 就留黑底，界面照常能用
+
+    const sh = (type, src) => {
+      const o = gl.createShader(type);
+      gl.shaderSource(o, src);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) {
+        console.error('[terrain] 着色器编译失败', gl.getShaderInfoLog(o));
+        return null;
+      }
+      return o;
+    };
+    const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, FRAG);
+    if (!vs || !fs) return;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error('[terrain] 着色器链接失败', gl.getProgramInfoLog(prog));
+      return;
+    }
+    gl.useProgram(prog);
+
+    // 全屏三角
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'a');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    const uRes = gl.getUniformLocation(prog, 'uRes');
+    const uAR = gl.getUniformLocation(prog, 'uAR');
+    const uExag = gl.getUniformLocation(prog, 'uExag');
+
+    // 渲染分辨率封顶：地形是一次性算的，1280 宽够用，再大只是白烧 GPU
+    function draw() {
+      const w = Math.min(1280, Math.max(900, innerWidth));
+      const h = Math.round((w * innerHeight) / innerWidth);
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w; cv.height = h;
+        gl.viewport(0, 0, w, h);
+      }
+      gl.uniform2f(uRes, w, h);
+      gl.uniform1f(uAR, w / h);
+      gl.uniform1f(uExag, 300.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cv.classList.add('on');
+    }
+
+    let timer = 0;
+    addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 180); });
+    draw();
+  }
+
+  // ---------- 底部罗盘刻度 ----------
+  function renderRose() {
+    const cv = $('#rose');
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(233,238,244,0.18)';
+    g.fillStyle = 'rgba(139,152,165,0.75)';
+    g.font = '9px "IBM Plex Mono", Consolas, monospace';
+    g.textAlign = 'center';
+    const step = 26;
+    for (let x = 0; x <= w; x += step) {
+      const deg = Math.round(((x / step) * 7.5) % 360);
+      const major = deg % 45 === 0;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, major ? 12 : 7);
+      g.stroke();
+      if (major) {
+        const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+        g.fillText(names[deg] || String(deg).padStart(3, '0'), x, 26);
+      }
+    }
+  }
+
+  addEventListener('resize', renderRose);
+  renderRose();
+  // 底图是 GPU 一次性渲染的；先让面板出来，再算图，避免白屏一瞬
+  requestAnimationFrame(() => setTimeout(initTerrain, 30));
+})();
+</script>
+</body>
+</html>

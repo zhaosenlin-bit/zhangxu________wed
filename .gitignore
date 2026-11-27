@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# 构建备份、验收截图、临时下载：别进仓库（截图单独就 200MB+）
+dist.old2/
+shots/
+.dl/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+.claude/settings.local.json
+.worktree/
+.claude/worktrees/
