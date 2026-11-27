@@ -14,7 +14,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node tools/ops_entry.mjs",
+    "build": "vite build",
+    "postbuild": "node tools/ops_entry.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -62,13 +62,15 @@ npm run build     # 产物输出到 dist/
 npm run preview   # 在本机预览 dist/
 ```
 
-`npm run build` 实际执行两步：`vite build` 打包，然后 `node tools/ops_entry.mjs` 调整产物结构——把行动地图页放到 `dist/index.html`，游戏本体放到 `dist/fps/index.html`。
+`npm run build` 实际执行两步：`vite build` 打包（`build`），完成后自动触发 `postbuild` → `node tools/ops_entry.mjs` 调整产物结构——把行动地图页放到 `dist/index.html`，游戏本体放到 `dist/fps/index.html`。两步分开是为了让 `--base` 参数只作用于 `vite build`。
 
-**部署到子路径时**（例如 `https://example.com/zhangxu________wed/`）必须显式指定 base，否则资源会 404：
+**部署到子路径时**（例如 `https://example.com/zhangxu________wed/`）必须显式指定 base，否则 `dist/fps/` 里的模块会请求到域名根目录并 404：
 
 ```bash
 npm run build -- --base=/zhangxu________wed/
 ```
+
+> Windows 用 Git Bash 执行上面这条命令时，Git Bash 会把 `/zhangxu________wed/` 当成本机路径转换（变成 `D:/.../zhangxu________wed/`）。加 `MSYS_NO_PATHCONV=1` 前缀即可：`MSYS_NO_PATHCONV=1 npm run build -- --base=/zhangxu________wed/`。PowerShell 与 CMD 无此问题。
 
 ---
 
@@ -289,4 +291,6 @@ server {
 - 上游项目：`cyancity/yolo-mini-fps`（MIT）。
 - 本仓库为**完整镜像打包版本**：页面结构、路由（`/`、`/fps/`、`/ops/*`）、玩法功能、联机服务与构建链均保留，未改动业务代码。
 - 已在本机完成全链路验收：`npm ci` → `npm run build` → `node server/lan.js` → 浏览器打开 `/`、`/fps/?lite`、`/ops/index.html`，控制台零错误、无 4xx/5xx 请求，游戏 `__dbg.ready` 为真，WebSocket 建房/加入/名册同步正常。
+- 已针对**子路径部署**单独验收：按 `--base=/zhangxu________wed/` 构建后模拟 `/zhangxu________wed/` 路径访问，入口页与游戏页均零错误、资源无 404。
+- 为使子路径部署真正可用，修复了两处原有缺陷：`npm run build -- --base=...` 的参数此前被追加到脚本链末端（未传给 `vite build`），改为 `postbuild` 钩子分离执行；`src/game/plane_model.js` 的模型地址由硬编码 `/models/plane.glb` 改为 `import.meta.env.BASE_URL` 前缀。根路径部署行为不变。
 - 原项目的设计笔记与技术细节（画面实现、性能取舍、写作过程）保留在 [PROJECT-NOTES.md](PROJECT-NOTES.md)。

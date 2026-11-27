@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const SRC = '/models/plane.glb';
+const SRC = `${import.meta.env.BASE_URL}models/plane.glb`;
 // 模型长 1.105 单位：放大 11.5 倍 → 机身 12.7 米、旋翼直径 11.4 米，
 // 和原来那架运输机（翼展 12.7 米）一个量级，码头中庭和迷阵的 18 米登机坪都停得下
 const SCALE = 11.5;
