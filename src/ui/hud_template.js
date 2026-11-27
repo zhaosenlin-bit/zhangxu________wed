@@ -155,7 +155,7 @@ export const TEMPLATE = `
       <button class="hud-btn hud-btn-alt" data-ref="alt" type="button"></button>
       <button class="hud-btn hud-btn-alt" data-ref="rank" type="button">排行榜</button>
       <!-- 回战区地图：用链接而不是 button，原生跳转到入口页，不用经过菜单的点击监听 -->
-      <a class="hud-btn hud-btn-alt" data-ref="hub" href="/ops/index.html">战区地图</a>
+      <a class="hud-btn hud-btn-alt" data-ref="hub" href="${import.meta.env.BASE_URL}ops/index.html">战区地图</a>
       <div class="hud-load" data-ref="load" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100">
         <div class="hud-load-bar"><i data-ref="loadBar"></i></div>
         <span class="hud-load-pct" data-ref="loadPct">0%</span>

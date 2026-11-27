@@ -209,6 +209,10 @@
 (() => {
   'use strict';
 
+  // 站点根：本页在 / 或 /<仓库名>/ 下，也可能被以 /ops/index.html 直接打开。
+  // 页面内的跳转都拼这个前缀，子路径部署（GitHub Pages）才不会跳到域名根。
+  const ROOT = location.pathname.replace(/(?:ops\/)?(?:index\.html)?$/, '');
+
   // ---------- 行动表：新加一作就在这里加一条 ----------
   const OPS = [
     {
@@ -218,7 +222,7 @@
       en: 'SALT LINE',
       desc: '港口安防网失控，三台中继器被机器狗与无人机接管。切断三处上行链路，再从栈桥登船。',
       meta: [['敌方', '机器狗 · 无人机'], ['目标', '切断 3 处中继'], ['撤离', '栈桥登船']],
-      href: '/ops/hound.html',
+      href: ROOT + 'ops/hound.html',
       mk: { x: 74, y: 52 },
       icon: 'dog',
       done: false,
@@ -231,7 +235,7 @@
       en: 'DOCK ZERO',
       desc: '夜袭码头、暴雨强攻、集装箱迷阵。肃清区域后小队登机，撤离点会起绿烟——坪区可能已经埋了雷。',
       meta: [['敌方', '武装人员 · 无人机'], ['目标', '肃清 5 个区域'], ['撤离', '直升机']],
-      href: '/fps/',
+      href: ROOT + 'fps/',
       mk: { x: 44, y: 68 },
       icon: 'dock',
       done: false,
@@ -244,7 +248,7 @@
       en: 'PERSONNEL',
       desc: '二十个带骨骼动画的角色底模，6k–67k 面，全部 CC0。每人只带走路与跑步两套动作，可以直接拖进引擎。挑出想要的外观，再决定放进哪张图当敌兵或联机化身。',
       meta: [['数量', '20 个角色'], ['动作', 'walk / run'], ['用途', '敌兵 · 化身']],
-      href: '/ops/chars.html',
+      href: ROOT + 'ops/chars.html',
       mk: { x: 63, y: 34 },
       icon: 'chars',
       go: '查 看',

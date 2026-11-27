@@ -148,6 +148,15 @@ Windows 也可以直接双击 `start-lan.bat`（会先检查 `dist/index.html` �
 
 `base` 取自 Pages 提供的路径，仓库改名或被 fork 都不用改配置。
 
+> **访问地址必须带仓库名**。GitHub Pages 的项目站点挂在 `/<仓库名>/` 下，`https://<用户名>.github.io/` 本身不属于本仓库，直接访问 `https://<用户名>.github.io/fps/`、`/ops/chars.html` 等都会得到 GitHub 的 404 页。正确写法是把仓库名作为前缀：
+>
+> - `https://<用户名>.github.io/<仓库名>/` 战区地图（入口）
+> - `https://<用户名>.github.io/<仓库名>/fps/` 零号码头本体
+> - `https://<用户名>.github.io/<仓库名>/ops/hound.html` 港口猎犬
+> - `https://<用户名>.github.io/<仓库名>/ops/chars.html` 作战人员库
+>
+> 站内跳转（入口页的行动卡、游戏内「战区地图」、各页「返回战区地图」）已按站点根拼接，无需手动改地址。
+
 ### 方案 C：自有服务器 / 宝塔 Nginx
 
 推荐做法：**整站反代到 Node 服务**。`server/lan.js` 同端口发静态站点与 WebSocket，页面与中继天然同源，无需改前端代码。
@@ -292,5 +301,5 @@ server {
 - 本仓库为**完整镜像打包版本**：页面结构、路由（`/`、`/fps/`、`/ops/*`）、玩法功能、联机服务与构建链均保留，未改动业务代码。
 - 已在本机完成全链路验收：`npm ci` → `npm run build` → `node server/lan.js` → 浏览器打开 `/`、`/fps/?lite`、`/ops/index.html`，控制台零错误、无 4xx/5xx 请求，游戏 `__dbg.ready` 为真，WebSocket 建房/加入/名册同步正常。
 - 已针对**子路径部署**单独验收：按 `--base=/zhangxu________wed/` 构建后模拟 `/zhangxu________wed/` 路径访问，入口页与游戏页均零错误、资源无 404。
-- 为使子路径部署真正可用，修复了两处原有缺陷：`npm run build -- --base=...` 的参数此前被追加到脚本链末端（未传给 `vite build`），改为 `postbuild` 钩子分离执行；`src/game/plane_model.js` 的模型地址由硬编码 `/models/plane.glb` 改为 `import.meta.env.BASE_URL` 前缀。根路径部署行为不变。
+- 为使子路径部署真正可用，修复了三类原有缺陷：`npm run build -- --base=...` 的参数此前被追加到脚本链末端（未传给 `vite build`），改为 `postbuild` 钩子分离执行；`src/game/plane_model.js` 的模型地址由硬编码 `/models/plane.glb` 改为 `import.meta.env.BASE_URL` 前缀；入口页行动卡、游戏内「战区地图」「选择其他游戏玩」、各页「返回战区地图」共 8 处根绝对链接改为按站点根拼接。根路径部署行为不变，已两套部署分别验收。
 - 原项目的设计笔记与技术细节（画面实现、性能取舍、写作过程）保留在 [PROJECT-NOTES.md](PROJECT-NOTES.md)。

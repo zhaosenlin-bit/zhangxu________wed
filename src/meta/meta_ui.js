@@ -32,7 +32,7 @@ export class MetaUI {
     el.innerHTML = `
       <div class="meta-top">
         <div class="meta-brand"><b>零号码头</b><span>DOCK ZERO · 作战行动</span></div>
-        <a class="meta-other" href="/" title="回到行动地图，换一个行动">‹ 选择其他游戏玩</a>
+        <a class="meta-other" href="${import.meta.env.BASE_URL}ops/index.html" title="回到行动地图，换一个行动">‹ 选择其他游戏玩</a>
         <div class="meta-tabs">
           <button class="meta-tab" data-tab="missions" type="button">行动地图</button>
           <button class="meta-tab" data-tab="arsenal" type="button">军械库</button>
