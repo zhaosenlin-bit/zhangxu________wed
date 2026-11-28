@@ -13,6 +13,28 @@
 
 ---
 
+## 在线预览
+
+站点由本仓库的 GitHub Pages 工作流自动构建发布，**以下地址均已实测可访问**：
+
+| 内容 | 地址 |
+|---|---|
+| 战区地图（总入口） | https://zhaosenlin-bit.github.io/zhangxu________wed/ |
+| 零号码头（主游戏） | https://zhaosenlin-bit.github.io/zhangxu________wed/fps/ |
+| 作战人员库（20 个人物档案） | https://zhaosenlin-bit.github.io/zhangxu________wed/ops/chars.html |
+| 角色皮肤（10 套配色） | https://zhaosenlin-bit.github.io/zhangxu________wed/ops/skins.html |
+| 港口猎犬（机器狗作战） | https://zhaosenlin-bit.github.io/zhangxu________wed/ops/hound.html |
+
+> **务必带上 `/zhangxu________wed/` 前缀。** 这是 GitHub Pages 的项目站点，省略仓库名会落到域名根目录并返回 404。
+
+从总入口进入即可：选中行动卡后按「部署」按钮（或双击卡片）跳转。
+
+**首次打开需要等待**：主游戏要下载约 5.7 MB 的模型与照片级贴图，作战人员库每个角色 0.4–2.8 MB。浏览器标签页内会显示加载进度，请勿在加载中关闭页面。
+
+> **联机说明**：多人玩法依赖 `server/lan.js` 的 WebSocket 中继。GitHub Pages 只托管静态文件，因此线上站点仅支持单人模式；需联机时按第四节的「局域网服务」在本机或服务器启动。
+
+---
+
 ## 一、这个仓库是什么
 
 这是一个**完整可交付的 Web 项目**：克隆下来装依赖就能跑，构建出静态产物就能部署。仓库内包含：
@@ -301,5 +323,6 @@ server {
 - 本仓库为**完整镜像打包版本**：页面结构、路由（`/`、`/fps/`、`/ops/*`）、玩法功能、联机服务与构建链均保留，未改动业务代码。
 - 已在本机完成全链路验收：`npm ci` → `npm run build` → `node server/lan.js` → 浏览器打开 `/`、`/fps/?lite`、`/ops/index.html`，控制台零错误、无 4xx/5xx 请求，游戏 `__dbg.ready` 为真，WebSocket 建房/加入/名册同步正常。
 - 已针对**子路径部署**单独验收：按 `--base=/zhangxu________wed/` 构建后模拟 `/zhangxu________wed/` 路径访问，入口页与游戏页均零错误、资源无 404。
+- 已针对**线上部署**做过浏览器级点击链路验收：从总入口依次选中「港口猎犬／零号码头／作战人员库」三张卡并点「部署」，分别落到 `/ops/hound.html`、`/fps/`、`/ops/chars.html`，标题正确、控制台零报错、无 4xx/5xx；游戏 `__dbg.ready` 为真，游戏内「战区地图」按钮正确回到 `/ops/index.html`；档案页、皮肤页的「返回战区地图」可点且跳转正确。
 - 为使子路径部署真正可用，修复了三类原有缺陷：`npm run build -- --base=...` 的参数此前被追加到脚本链末端（未传给 `vite build`），改为 `postbuild` 钩子分离执行；`src/game/plane_model.js` 的模型地址由硬编码 `/models/plane.glb` 改为 `import.meta.env.BASE_URL` 前缀；入口页行动卡、游戏内「战区地图」「选择其他游戏玩」、各页「返回战区地图」共 8 处根绝对链接改为按站点根拼接。根路径部署行为不变，已两套部署分别验收。
 - 原项目的设计笔记与技术细节（画面实现、性能取舍、写作过程）保留在 [PROJECT-NOTES.md](PROJECT-NOTES.md)。
