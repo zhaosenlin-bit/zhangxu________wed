@@ -11,6 +11,16 @@ import { Lighting } from './lighting.js';
 import { MAP, PORTAL } from './plan.js';
 import { buildMaze } from './maze.js';
 
+// 关卡构建的分段计时。启动慢的时候要能一眼看出是合批、画布还是灯光慢，
+// 不然只能猜。名字和 main.js 里那些一样，都是 boot:xxx。
+const t0 = performance.now();
+let tMark = t0;
+const seg = (name) => {
+  const now = performance.now();
+  performance.measure(`level:${name}`, { start: tMark, end: now });
+  tMark = now;
+};
+
 // 堆场以外的分区。动态加载并各自兜错：某个分区建不起来，其余部分照常能玩
 const ZONES = [
   ['warehouse', () => import('./zones/warehouse.js')],
@@ -89,6 +99,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
 
   const masts = [];
   let work = null;
+  seg('start');
   if (!maze) {
   // 西墙：三列 40 尺箱，两到三层
   [-12.4, 0, 12.4].forEach((z, i) => {
@@ -173,6 +184,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
   }
 
   buildBackdrop(ctx, scene);
+  seg('yard');
 
   // 其余分区：每个模块导出 build(ctx)，返回 { lights, spawns, paint, update }（接口见 dev/README.md）
   // 每个分区的几何体单独合批：整张图合成一个网格的话，视锥剔除就不起作用了
@@ -188,6 +200,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
     work = mazeOut.workLight;
     spawnPoint = mazeOut.playerSpawn;
     exit = mazeOut.exit;
+    seg('maze');
   } else {
     for (const [name, load] of ZONES) {
       const zb = new Batch(), zd = new Batch();
@@ -196,6 +209,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
         zones.push({ name, lights: out.lights || [], spawns: out.spawns || [], paint: out.paint || null, update: out.update || null });
         zb.build(scene);
         zd.build(scene, { cast: false });
+        seg(`zone:${name}`);
       } catch (e) {
         console.error(`[level] 分区 ${name} 没建起来`, e);
       }
@@ -204,7 +218,9 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
 
   batch.build(scene);
   decals.build(scene, { cast: false });
+  seg('merge');
   atlas.finish();
+  seg('atlas');
 
   // 全图四周的隐形墙：站在屋顶边上也掉不出去
   const mx = (MAP.x0 + MAP.x1) / 2, mz = (MAP.z0 + MAP.z1) / 2, hx = (MAP.x1 - MAP.x0) / 2, hz = (MAP.z1 - MAP.z0) / 2;
@@ -221,6 +237,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
     }
   });
   scene.add(ground.mesh);
+  seg('ground');
 
   const lighting = new Lighting(scene, sky, {
     lite,
@@ -230,6 +247,7 @@ export async function buildLevel({ scene, mats, sky, lite = false, layout = 'doc
     zones,
     exitSign: maze ? mazeOut.exitSign : new THREE.Vector3(21, 2.5, -19.6),
   });
+  seg('lighting');
   // 倒影隔帧重画时，阴影图排到它不画的那一帧
   lighting.mirror = ground;
   // 箱内吊着的灯管

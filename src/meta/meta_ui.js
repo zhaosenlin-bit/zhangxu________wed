@@ -9,15 +9,32 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const list = (arr) => arr.map((x) => `<div class="net-row">${x}</div>`).join('');
 const fmt = (n) => new Intl.NumberFormat('zh-CN').format(Math.round(n));
 const pct = (x) => `${Math.round(x * 100)}%`;
+// 从 ANGLE 的 renderer 字符串里挑出显卡型号。
+// D3D11："ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 ...)" → 取逗号后到接口名之前
+// Vulkan："Vulkan 1.4.312 (NVIDIA NVIDIA GeForce GTX 1060 (0x00001C20)), NVIDIA" → 按型号关键词找
+function gpuLabel(raw = '') {
+  const s = String(raw || '');
+  const m = /ANGLE \([^,]+,\s*(.+?)\s+(?:Direct3D11|Direct3D9|OpenGL|Metal)\b/i.exec(s);
+  if (m) return m[1].replace(/\s*\(0x[0-9A-F]+\)/i, '').trim();
+  const v = /(?:(?:NVIDIA\s+)+GeForce|AMD\s+Radeon|Intel\(R\)|Apple\s+M\d)[^,()]*/i.exec(s);
+  if (v) return v[0].replace(/^(?:NVIDIA\s+)+/, 'NVIDIA ').replace(/\s+/g, ' ').trim();
+  return s.slice(0, 40).trim() || '未知显卡';
+}
 
 export class MetaUI {
-  constructor({ profile, net = null, onStart, onSettings }) {
+  constructor({ profile, settings = null, gpu = null, net = null, onStart, onSettings, mission = null }) {
     this.profile = profile;
+    this.settings = settings;
+    // 这局跑在哪张卡上：核显要把话说明白（1080p 实测 5 帧，换独显约 45 帧）
+    this.gpu = gpu;
     this.net = net;
     this.onStart = onStart;
     this.onSettings = onSettings;
     this.screen = 'missions';
-    this.selected = MISSION_ORDER.find((id) => profile.isUnlocked(id) && !profile.best[id])
+    // 地址里指定的行动优先（战区地图页选完行动带着 ?mission= 进来）；
+    // 否则选第一个开着又还没通关的 —— 和门户页的推荐规则一样
+    this.selected = mission
+      || MISSION_ORDER.find((id) => profile.isUnlocked(id) && !profile.best[id])
       || [...MISSION_ORDER].reverse().find((id) => profile.isUnlocked(id))
       || MISSION_ORDER[0];
     this.netMode = 'coop';
@@ -32,7 +49,7 @@ export class MetaUI {
     el.innerHTML = `
       <div class="meta-top">
         <div class="meta-brand"><b>零号码头</b><span>DOCK ZERO · 作战行动</span></div>
-        <a class="meta-other" href="${import.meta.env.BASE_URL}ops/index.html" title="回到行动地图，换一个行动">‹ 选择其他游戏玩</a>
+        <a class="meta-other" href="${import.meta.env.BASE_URL}ops/index.html" title="回到战区地图，换一个玩法">‹ 战区地图</a>
         <div class="meta-tabs">
           <button class="meta-tab" data-tab="missions" type="button">行动地图</button>
           <button class="meta-tab" data-tab="arsenal" type="button">军械库</button>
@@ -40,6 +57,7 @@ export class MetaUI {
           <button class="meta-tab" data-tab="net" type="button">联机</button>
           <button class="meta-tab" data-tab="settings" type="button">设置</button>
         </div>
+        <div class="meta-gpu" data-ref="gpu" title="这一局实际用的显卡和图形接口"></div>
         <div class="meta-coins"><i></i><span data-ref="coins">0</span></div>
         <button class="meta-close" data-ref="close" type="button">进入行动</button>
       </div>
@@ -107,6 +125,7 @@ export class MetaUI {
   render() {
     const p = this.profile;
     $('[data-ref=coins]', this.el).textContent = fmt(p.coins);
+    this.renderGpu();
     for (const t of this.el.querySelectorAll('.meta-tab')) t.toggleAttribute('data-cur', t.dataset.tab === this.screen);
     if (this.screen === 'arsenal') this.body.innerHTML = this.arsenal();
     else if (this.screen === 'chars') this.body.innerHTML = this.chars();
@@ -116,6 +135,20 @@ export class MetaUI {
     this.syncChar3D();
   }
 
+  // 顶栏的显卡徽标：核显标黄，鼠标停上去给完整型号和图形接口
+  renderGpu() {
+    const el = $('[data-ref=gpu]', this.el);
+    const g = this.gpu;
+    if (!g) { el.hidden = true; return; }
+    el.hidden = false;
+    const kind = g.weak ? '核显' : '独显';
+    el.textContent = `${kind} · ${String(g.api || 'gl').toUpperCase()}`;
+    el.toggleAttribute('data-weak', !!g.weak);
+    el.title = `${g.name || '未知显卡'}${g.weak
+      ? '\n这局跑在核显上。关掉本页，双击仓库根的 start-game.cmd 用独显打开。'
+      : ''}`;
+  }
+
   missions() {
     const p = this.profile;
     const cards = MISSIONS.map((m) => {
@@ -123,35 +156,60 @@ export class MetaUI {
       const best = p.best[m.id];
       const sel = m.id === this.selected;
       const prev = unlockOf(m.id);
+      const num = (m.code.match(/\d+/) || [''])[0];
       return `
-        <button class="mission" type="button" data-act="select" data-id="${m.id}"${locked ? ' data-locked' : ''}${sel ? ' data-sel' : ''}>
-          <span class="mission-thumb">${m.code.split(' ')[1]}</span>
-          <div class="mission-code">${m.code} · ${m.map}</div>
-          <div class="mission-name">${m.name}</div>
-          <div class="mission-map">${m.layout === 'maze' ? '集装箱迷阵' : '零号码头'} · ${m.sub}</div>
-          <div class="mission-brief">${m.brief}</div>
-          <div class="mission-foot">
-            <span class="mission-tag"${m.tag === '高风险' ? ' data-hi' : ''}>${m.tag}</span>
+        <button class="px-card" type="button" data-act="select" data-id="${m.id}"${locked ? ' data-locked' : ''}${sel ? ' data-sel' : ''}>
+          <span class="thumb">${num}</span>
+          <span class="code">${m.code} · ${m.map}</span>
+          <span class="name">${m.name}</span>
+          <span class="where">${m.sub || (m.layout === 'maze' ? '集装箱迷阵' : '零号码头')}</span>
+          <span class="brief">${m.brief}</span>
+          <span class="foot">
+            <span class="px-tag"${m.tag === '高风险' ? ' data-hi' : ''}>${m.tag || '常规'}</span>
             <span>奖励 ${m.reward} 金币</span>
-            ${locked ? `<span class="mission-lock">通关「${missionById(prev).name}」解锁</span>`
-              : best ? `<span class="mission-best">已通关 ${best.clears} 次</span>` : '<span class="mission-best">未通关</span>'}
-          </div>
+            <span class="push"${best ? ' data-ok' : ''}>${best ? `已通关 ${best.clears} 次` : '未通关'}</span>
+          </span>
+          ${locked ? `<span class="lock">通关「${prev ? missionById(prev).name : ''}」解锁</span>` : ''}
         </button>`;
     }).join('');
     const m = missionById(this.selected);
     const locked = !p.isUnlocked(m.id);
     const squad = this.net?.state?.room ? `<span class="meta-hint">房间 <b>${this.net.state.code}</b> · ${this.net.state.players.length} 人在线</span>` : '';
+    const quality = this.settings?.get?.('quality') || 'high';
+    const Q = [['low', '低'], ['medium', '中'], ['high', '高'], ['ultra', '超高']];
     return `
       <div class="meta-h">
         <b>行动地图</b><span>选择行动 · 通关解锁下一个 · 撤离后结算金币</span>
       </div>
+      ${this.gpu?.weak ? `<div class="meta-warn">
+        <b>这局跑在核显上</b>（${gpuLabel(this.gpu.name)}）· 1920×1080 实测约 5 帧。
+        关掉本页，双击仓库根的 <code>start-game.cmd</code> 用独显打开：同一场景约 45 帧，画质不变。
+      </div>` : ''}
       <div class="meta-grid">${cards}</div>
       <div class="meta-actions">
-        <button class="meta-btn" data-primary type="button" data-act="start"${locked ? ' disabled' : ''}>开始行动</button>
-        <button class="meta-btn" type="button" data-act="arsenal">军械库 · ${WEAPONS[p.loadout]?.name || 'KR-7'}</button>
-        <button class="meta-btn" type="button" data-act="chars">角色 · ${CHARACTERS[p.char]?.name || '游骑兵'}</button>
+        <button class="meta-btn px-btn" data-primary type="button" data-act="start"${locked ? ' disabled' : ''}>开始行动</button>
+        <button class="meta-btn px-btn" type="button" data-act="arsenal">军械库 · ${WEAPONS[p.loadout]?.name || 'KR-7'}</button>
+        <button class="meta-btn px-btn" type="button" data-act="chars">角色 · ${CHARACTERS[p.char]?.name || '游骑兵'}</button>
+        <span class="meta-quality">
+          <span>画质</span>
+          ${Q.map(([id, label]) => `<button class="meta-qbtn px-btn" type="button" data-act="quality" data-q="${id}"${id === quality ? ' data-cur' : ''}>${label}</button>`).join('')}
+        </span>
         <span class="meta-hint">目标：肃清全部区域后到登机坪撤离 · 当前装备 <b>${WEAPONS[p.loadout]?.name || 'KR-7'}</b></span>
         ${squad}
+      </div>
+      ${this.otherPlays()}`;
+  }
+
+  // 其他玩法：和战区地图页（门户）用同一套 .px-nav / .px-link。
+  // 门户页是入口，这里是出口 —— 两边指的都是同一批玩法
+  otherPlays() {
+    const base = import.meta.env.BASE_URL;
+    return `
+      <div class="px-nav">
+        <span>其他玩法</span>
+        <a class="px-link" href="${base}ops/index.html">‹ 战区地图</a>
+        <a class="px-link" href="${base}ops/hound.html">港口猎犬 <b>SALT LINE</b></a>
+        <a class="px-link" href="${base}ops/chars.html">作战人员库 <b>PERSONNEL</b></a>
       </div>`;
   }
 
@@ -180,7 +238,7 @@ export class MetaUI {
           <b>${u.label}</b>
           <div class="ars-pips">${pips}</div>
           <span class="ars-upg-val">${u.hint} ${eff}</span>
-          <button class="meta-btn" type="button" data-act="upg" data-id="${id}" data-key="${key}"${!owned || price == null ? ' disabled' : ''}>
+          <button class="meta-btn px-btn"" type="button" data-act="upg" data-id="${id}" data-key="${key}"${!owned || price == null ? ' disabled' : ''}>
             ${price == null ? '满级' : `${fmt(price)} 金币`}
           </button>
         </div>`;
@@ -201,8 +259,8 @@ export class MetaUI {
           <div class="ars-upg">${rows}</div>
           <div class="meta-actions">
             ${owned
-              ? `<button class="meta-btn" data-primary type="button" data-act="equip" data-id="${id}"${p.loadout === id ? ' disabled' : ''}>${p.loadout === id ? '已装备' : '装备这把枪'}</button>`
-              : `<button class="meta-btn" data-primary type="button" data-act="buy" data-id="${id}"${p.coins < w.price ? ' disabled' : ''}>购买 · ${fmt(w.price)} 金币</button>`}
+              ? `<button class="meta-btn px-btn"" data-primary type="button" data-act="equip" data-id="${id}"${p.loadout === id ? ' disabled' : ''}>${p.loadout === id ? '已装备' : '装备这把枪'}</button>`
+              : `<button class="meta-btn px-btn"" data-primary type="button" data-act="buy" data-id="${id}"${p.coins < w.price ? ' disabled' : ''}>购买 · ${fmt(w.price)} 金币</button>`}
             <span class="meta-hint">金币：<b>${fmt(p.coins)}</b> · 击倒 +8，爆头 +3，肃清区域 +25</span>
           </div>
         </div>
@@ -247,9 +305,9 @@ export class MetaUI {
             登机小队：<b>${squad[0].name}</b> · <b>${squad[1].name}</b>${eq ? '' : '（装备后 1 号换成这件）'}${c.model ? `<br>预览模型：<b>${c.model}</b>（实机渲染 · walk 循环）` : ''}</p>
           <div class="meta-actions">
             ${owned
-              ? `<button class="meta-btn" data-primary type="button" data-act="charequip" data-id="${id}"${eq ? ' disabled' : ''}>${eq ? '已装备' : '装备这套'}</button>`
-              : `<button class="meta-btn" data-primary type="button" data-act="charbuy" data-id="${id}"${p.coins < c.price ? ' disabled' : ''}>购买 · ${fmt(c.price)} 金币</button>`}
-            <button class="meta-btn" type="button" data-act="arsenal">去军械库</button>
+              ? `<button class="meta-btn px-btn"" data-primary type="button" data-act="charequip" data-id="${id}"${eq ? ' disabled' : ''}>${eq ? '已装备' : '装备这套'}</button>`
+              : `<button class="meta-btn px-btn"" data-primary type="button" data-act="charbuy" data-id="${id}"${p.coins < c.price ? ' disabled' : ''}>购买 · ${fmt(c.price)} 金币</button>`}
+            <button class="meta-btn px-btn"" type="button" data-act="arsenal">去军械库</button>
             <span class="meta-hint">金币：<b>${fmt(p.coins)}</b> · 击倒 +8，爆头 +3，肃清区域 +25 · 误伤平民扣 20</span>
           </div>
         </div>
@@ -301,9 +359,9 @@ export class MetaUI {
           </div>
           <div class="net-field"><label>房间码（加入时填）</label><input data-field="code" value="${this.roomCode}" placeholder="6 位" maxlength="6" spellcheck="false"></div>
           <div class="meta-actions" style="margin-top:4px">
-            <button class="meta-btn" data-primary type="button" data-act="host">${s.room ? '重开房间' : '创建房间'}</button>
-            <button class="meta-btn" type="button" data-act="join"${s.room ? ' disabled' : ''}>加入房间</button>
-            <button class="meta-btn" type="button" data-act="leave"${s.room ? '' : ' disabled'}>离开</button>
+            <button class="meta-btn px-btn"" data-primary type="button" data-act="host">${s.room ? '重开房间' : '创建房间'}</button>
+            <button class="meta-btn px-btn"" type="button" data-act="join"${s.room ? ' disabled' : ''}>加入房间</button>
+            <button class="meta-btn px-btn"" type="button" data-act="leave"${s.room ? '' : ' disabled'}>离开</button>
           </div>
           <div class="net-status">
             ${s.room ? `房间 <span class="net-code">${s.code}</span><br>${s.host ? '你是房主：敌人、区域目标、伤害判定都在你这边算。' : '你是队员：位置由你上报，伤害由房主判定。'}` : '还没连上。房主创建房间后，把房间码发给同局域网的朋友。'}
@@ -314,7 +372,7 @@ export class MetaUI {
           <h3>队伍 · ${(s.players || []).length} / ${s.mode === 'pvp' ? 8 : 4}</h3>
           <div class="net-rows">${players}</div>
           <div class="meta-actions">
-            <button class="meta-btn" data-primary type="button" data-act="start"${s.room && s.host ? '' : ' disabled'}>${s.host ? '以房主身份开始行动' : '等房主开始'}</button>
+            <button class="meta-btn px-btn"" data-primary type="button" data-act="start"${s.room && s.host ? '' : ' disabled'}>${s.host ? '以房主身份开始行动' : '等房主开始'}</button>
             <span class="meta-hint">合作：房主跑敌人 AI，队员同步看到；对战：四人以内互相打，不刷人机。</span>
           </div>
           <div class="net-status">服务端：<b>${s.connected ? '已连接' : '未连接'}</b> · <b>${this.net?.url || 'ws://本机:8300'}</b>${s.connected ? '' : '　开房或加入时自动连接，本机要先运行 <b>node server/lan.js</b>'}</div>
@@ -366,6 +424,10 @@ export class MetaUI {
         this.netMode = data.mode;
         this.net?.setMode?.(data.mode);
         return this.render();
+      case 'quality':
+        // 设置项是持久的：玩家自己选的档，下次还按这个来
+        this.settings?.set?.('quality', data.q);
+        return this.render();
       case 'host':
         this.net?.host?.({ name: this.name, mode: this.netMode, mission: this.selected });
         return this.render();
@@ -390,8 +452,8 @@ export class MetaUI {
         <p>${sub}</p>
         <dl>${rows.map(([k, v, gold]) => `<div><dt>${k}</dt><dd${gold ? ' data-gold' : ''}>${v}</dd></div>`).join('')}</dl>
         <div class="meta-actions">
-          <button class="meta-btn" data-primary type="button" data-r="back">返回行动地图</button>
-          <button class="meta-btn" type="button" data-r="again">再打一次</button>
+          <button class="meta-btn px-btn"" data-primary type="button" data-r="back">返回行动地图</button>
+          <button class="meta-btn px-btn"" type="button" data-r="again">再打一次</button>
           ${unlocked ? `<span class="meta-hint">已解锁 <b>${missionById(unlocked).name}</b></span>` : `<span class="meta-hint">结算金币 <b>+${fmt(coins)}</b></span>`}
         </div>
       </div>`;

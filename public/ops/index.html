@@ -5,23 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>战区地图 · OPERATIONS</title>
 <link rel="icon" href="data:,">
+<!-- 门户设计层：和游戏内的行动地图浮层共用同一套令牌和组件 -->
+<link rel="stylesheet" href="portal.css">
 <!--
-  行动入口页：一张程序化地形图，上面钉着几个行动点。
+  行动入口页：一张程序化地形图，上面钉着几个玩法入口。
   底图不打网络：高程、海面、矿脉、山体阴影全在浏览器里算（见 renderTerrain）。
-  点地图上的钉子或左侧目录 → 下方出简报 → 部署。
+  两级结构，和游戏内的行动地图对得上：
+    玩法（港口猎犬 / 零号码头 / 作战人员库） → 该玩法下的行动 → 部署进游戏。
+  选了「零号码头」再选一场行动，部署时带上 ?mission=，进游戏直接进那一场，不再二次选择。
 -->
 <style>
   :root {
-    --bg: #05080b;
-    --ink: #e9eef4;
-    --dim: #8b98a5;
-    --line: rgba(233, 238, 244, 0.14);
-    --panel: rgba(9, 13, 17, 0.72);
-    --accent: #f0a63c;
-    --ok: #5fd07a;
-    --risk: #e8613f;
-    --sans: "Barlow Condensed", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-    --mono: "IBM Plex Mono", Consolas, "SF Mono", ui-monospace, monospace;
+    /* 本页自己的别名一律指到共享令牌（portal.css）：改设计只动一处，门户页和游戏内浮层一起变 */
+    --bg: var(--px-bg);
+    --ink: var(--px-fg);
+    --dim: var(--px-dim);
+    --line: var(--px-line);
+    --panel: var(--px-panel);
+    --accent: var(--px-brand);
+    --ok: var(--px-ok);
+    --risk: var(--px-danger);
+    --sans: var(--px-sans);
+    --mono: var(--px-mono);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
@@ -65,23 +70,7 @@
     margin: 0 0 2px; font-size: 10px; letter-spacing: 0.3em; color: var(--dim);
     font-weight: 600; text-transform: uppercase;
   }
-  .row {
-    display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px;
-    padding: 11px 12px; border: 1px solid var(--line); border-left: 2px solid transparent;
-    background: var(--panel); backdrop-filter: blur(9px); cursor: pointer;
-    transition: border-color 0.18s, background 0.18s, transform 0.18s;
-  }
-  .row:hover { background: rgba(16, 22, 28, 0.86); transform: translateX(2px); }
-  .row.on { border-left-color: var(--accent); background: rgba(20, 26, 32, 0.92); }
-  .row .tick { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; }
-  .row .tick svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .row.done .tick { color: var(--ok); }
-  .row.todo .tick { color: rgba(233, 238, 244, 0.28); }
-  .row .name { display: block; font-size: 16px; letter-spacing: 0.04em; line-height: 1.15; }
-  .row .sub { display: block; font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.05em; margin-top: 3px; }
-  .row .st { font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.06em; white-space: nowrap; }
-  .row.done .st { color: var(--ok); }
-  .row.on .st { color: var(--accent); }
+  /* 目录行用共享组件 .px-row，样式在 portal.css 里 */
 
   /* ---------- 地图上的钉子 ---------- */
   .mk {
@@ -109,29 +98,23 @@
     100% { opacity: 0; }
   }
 
-  /* ---------- 简报 ---------- */
-  .brief {
-    position: absolute; left: 24px; bottom: 62px; width: 420px; padding: 16px 18px 14px;
+  /* ---------- 简报 / 行动选择 ---------- */
+  .briefing {
+    position: absolute; left: 24px; bottom: 62px; width: min(760px, calc(100vw - 48px));
+    max-height: calc(100vh - 150px); overflow-y: auto;
+    padding: 16px 18px 14px;
     background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--accent);
     backdrop-filter: blur(10px); opacity: 0; transform: translateY(10px); pointer-events: none;
     transition: opacity 0.22s, transform 0.22s;
   }
-  .brief.on { opacity: 1; transform: none; pointer-events: auto; }
-  .brief .code { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--accent); }
-  .brief h3 { margin: 6px 0 2px; font-size: 26px; letter-spacing: 0.03em; font-weight: 600; line-height: 1.1; }
-  .brief .en { font-family: var(--mono); font-size: 10px; letter-spacing: 0.28em; color: var(--dim); }
-  .brief p { margin: 10px 0 12px; font-size: 13.5px; line-height: 1.62; color: #c6d0da; }
-  .brief ul { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 5px; }
-  .brief li { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.03em; }
-  .brief li b { color: #a9b6c3; font-weight: 400; }
-  .brief .fan { display: flex; gap: 10px; }
-  .btn {
-    flex: 1; padding: 11px 0; border: 0; cursor: pointer; font-family: var(--sans);
-    font-size: 14px; letter-spacing: 0.26em; background: var(--accent); color: #100b03; font-weight: 600;
-    transition: filter 0.16s, transform 0.16s;
-  }
-  .btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
-  .btn.ghost { flex: 0 0 88px; background: transparent; color: var(--dim); border: 1px solid var(--line); letter-spacing: 0.14em; font-weight: 400; }
+  .briefing.on { opacity: 1; transform: none; pointer-events: auto; }
+  .briefing .px-body { margin: 10px 0 12px; }
+  .briefing .px-meta { margin: 0 0 14px; }
+  /* 行动卡：和游戏内浮层同一套 .px-card，一行放得下三场 */
+  #b-missions:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 0 0 14px; }
+  .briefing .fan { display: flex; gap: 10px; }
+  .briefing .fan .px-btn:first-child { flex: 1; }
+  .briefing .fan .px-btn[data-ghost] { flex: 0 0 88px; }
 
   /* ---------- 底部罗盘条 ---------- */
   .compass {
@@ -155,10 +138,11 @@
     .top .side { gap: 10px; font-size: 10px; white-space: nowrap; }
     .top .side > span:last-child { display: none; }
     .ops { width: calc(100vw - 32px); left: 16px; top: 62px; }
-    .brief { width: calc(100vw - 32px); left: 16px; bottom: 52px; max-height: calc(100vh - 120px); overflow-y: auto; }
-    .brief p { font-size: 12.5px; }
-    .row { padding: 13px 12px; }        /* 手指点得准：整行 50 像素上下 */
-    .btn { padding: 14px 0; font-size: 15px; }
+    .briefing { width: calc(100vw - 32px); left: 16px; bottom: 52px; max-height: calc(100vh - 120px); overflow-y: auto; }
+    .briefing .px-body { font-size: 12.5px; }
+    #b-missions:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .px-row { padding: 13px 12px; }      /* 手指点得准：整行 50 像素上下 */
+    .px-btn { padding: 14px 0; font-size: 15px; }
     .hint { display: none; }
   }
 </style>
@@ -179,28 +163,30 @@
   </div>
 
   <aside class="ops">
-    <h2>行动目录</h2>
+    <h2>玩法入口</h2>
     <div id="list"></div>
   </aside>
 
   <div id="marks"></div>
 
-  <section class="brief" id="brief">
-    <div class="code" id="b-code"></div>
-    <h3 id="b-name"></h3>
-    <div class="en" id="b-en"></div>
-    <p id="b-desc"></p>
-    <ul id="b-meta"></ul>
+  <section class="briefing" id="brief">
+    <div class="px-head"><b id="b-name">—</b><span id="b-en"></span></div>
+    <div class="px-code" id="b-code"></div>
+    <p class="px-body" id="b-desc"></p>
+    <ul class="px-meta" id="b-meta"></ul>
+    <div id="b-missions"></div>
     <div class="fan">
-      <button class="btn" id="b-go">部 署</button>
-      <button class="btn ghost" id="b-close">返回</button>
+      <button class="px-btn" id="b-go" data-primary>部 署</button>
+      <button class="px-btn" id="b-close" data-ghost>返回</button>
     </div>
   </section>
 
   <div class="hint">
-    <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 选择</div>
-    <div><kbd>Enter</kbd> 部署 · <kbd>Esc</kbd> 返回</div>
+    <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 选择玩法</div>
+    <div><kbd>↑</kbd><kbd>↓</kbd> 选行动 · <kbd>Enter</kbd> 部署 · <kbd>Esc</kbd> 返回</div>
   </div>
+
+  <div class="px-toast" id="toast"></div>
 
   <div class="compass"><canvas id="rose"></canvas></div>
 </div>
@@ -213,11 +199,29 @@
   // 页面内的跳转都拼这个前缀，子路径部署（GitHub Pages）才不会跳到域名根。
   const ROOT = location.pathname.replace(/(?:ops\/)?(?:index\.html)?$/, '');
 
-  // ---------- 行动表：新加一作就在这里加一条 ----------
+  // 可安装（PWA）：把 manifest 和 Service Worker 挂在站点根下，
+ // 这样从这一页「添加到桌面」装的是整个游戏，装完断网也能进。
+  // 生产构建才注册，开发服务器上注册会缓存住热更新。
+  {
+    const mf = document.createElement('link');
+    mf.rel = 'manifest';
+    mf.href = ROOT + 'manifest.webmanifest';
+    document.head.appendChild(mf);
+    const dev = !!document.querySelector('script[src*="@vite/client"]');
+    if (!dev && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register(ROOT + 'sw.js', { scope: ROOT }).catch(() => {});
+      });
+    }
+  }
+
+  // ---------- 玩法入口：战区地图上的三个入口 ----------
+  // 结构是两级：先选玩法（这里），再选该玩法下的行动（零号码头有三场），
+  // 最后带着 ?mission= 部署进游戏，游戏里不再让人选第二遍。
   const OPS = [
     {
       id: 'hound',
-      code: '行动 01',
+      code: '玩法 01',
       name: '港口猎犬',
       en: 'SALT LINE',
       desc: '港口安防网失控，三台中继器被机器狗与无人机接管。切断三处上行链路，再从栈桥登船。',
@@ -225,12 +229,11 @@
       href: ROOT + 'ops/hound.html',
       mk: { x: 74, y: 52 },
       icon: 'dog',
-      done: false,
-      state: '未部署',
+      go: '进 入',
     },
     {
       id: 'dock',
-      code: '行动 02',
+      code: '玩法 02',
       name: '零号码头',
       en: 'DOCK ZERO',
       desc: '夜袭码头、暴雨强攻、集装箱迷阵。肃清区域后小队登机，撤离点会起绿烟——坪区可能已经埋了雷。',
@@ -238,8 +241,8 @@
       href: ROOT + 'fps/',
       mk: { x: 44, y: 68 },
       icon: 'dock',
-      done: false,
-      state: '未部署',
+      go: '进 入',
+      missions: true,          // 这个玩法下面还有行动要选
     },
     {
       id: 'chars',
@@ -252,23 +255,70 @@
       mk: { x: 63, y: 34 },
       icon: 'chars',
       go: '查 看',
-      done: false,
-      state: '档案',
     },
   ];
 
+  // ---------- 行动表：跟游戏里用的是同一份 src/meta/missions.js ----------
+  // 兜底副本：行动表文件还没到位时（开发服务器上没有 /ops/missions.js）先用这份，
+  // 内容和 src/meta/missions.js 一致，改一处两处都要跟着改。
+  const FALLBACK_MISSIONS = [
+    {
+      id: 'm01', code: '行动 01', name: '夜袭零号码头', map: '零号码头', layout: 'dock', tod: 'night',
+      brief: '雨夜，码头只剩值班灯。从堆场推进到仓库、办公楼、楼顶，最后沿街道收拢，肃清后到卸货场上机撤离。',
+      tag: '常规', reward: 120, sub: '夜间 · 常规 · 五个区域',
+    },
+    {
+      id: 'm02', code: '行动 02', name: '暴雨强攻', map: '零号码头', layout: 'dock', tod: 'storm',
+      brief: '白昼暴雨，能见度好但敌人补给到位：每个区域多一名守卫，脱战回血变慢，补给的弹药只有七成。',
+      tag: '强袭', reward: 200, sub: '白昼暴雨 · 强袭 · 五个区域',
+    },
+    {
+      id: 'm03', code: '行动 03', name: '迷阵搜剿', map: '集装箱迷阵', layout: 'maze', tod: 'afternoon',
+      brief: '转运区的集装箱被重新码成迷宫。没有楼顶也没有办公室，只有一条条箱子之间的窄道，无人机在上空盘旋。',
+      tag: '高风险', reward: 320, sub: '下午 · 单区三波 · 无人机',
+    },
+  ];
+  let MISSIONS = FALLBACK_MISSIONS;
+  // 产物里行动表在 /ops/missions.js（构建时从 src/meta/missions.js 拷过去）；
+  // 开发服务器上没有这个文件，就退回 /src/meta/missions.js
+  async function loadMissions() {
+    // 行动表：构建时会把 src/meta/missions.js 复制到 ops/missions.js，两条路径试一遍。
+    // 开发服务器上还没有那份复制品，才需要退回源码路径（这条只在开发时存在）
+    const devServer = !!document.querySelector('script[src*="@vite/client"]');
+    const urls = [ROOT + 'ops/missions.js'];
+    if (devServer) urls.push('/src/meta/missions.js');
+    for (const url of urls) {
+      try {
+        const m = await import(url);
+        if (m && Array.isArray(m.MISSIONS) && m.MISSIONS.length) { MISSIONS = m.MISSIONS; return true; }
+      } catch (e) { /* 换下一个地址 */ }
+    }
+    return false;
+  }
+
   // ---------- 零号码头的进度存在本机 localStorage，读出来钉在目录上 ----------
   const DOCK_KEY = 'dockzero.profile.v1';
-  try {
-    const raw = JSON.parse(localStorage.getItem(DOCK_KEY) || 'null');
-    if (raw && typeof raw === 'object') {
-      const cleared = Object.values(raw.best && typeof raw.best === 'object' ? raw.best : {})
-        .filter((b) => b && (b.clears || 0) > 0).length;
-      const dock = OPS.find((o) => o.id === 'dock');
-      if (cleared > 0) { dock.done = true; dock.state = `已肃清 ${cleared}/3`; }
-      else { dock.state = `金币 ${Math.round(raw.coins || 0)}`; }
-    }
-  } catch { /* 存坏了就当没有 */ }
+  // 解锁规则和游戏里完全一致（src/meta/save.js）：第一个行动默认开着，
+  // 前一个行动通关过，后一个就解锁
+  function readProfile() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(DOCK_KEY) || 'null'); } catch { /* 存坏了就当没有 */ }
+    if (!raw || typeof raw !== 'object') raw = {};
+    const best = raw.best && typeof raw.best === 'object' ? raw.best : {};
+    const unlocked = new Set(Array.isArray(raw.unlocked) ? raw.unlocked : []);
+    MISSIONS.forEach((m, i) => {
+      if (i === 0) { unlocked.add(m.id); return; }
+      const prev = MISSIONS[i - 1];
+      if (best[prev.id] && best[prev.id].clears > 0) unlocked.add(m.id);
+    });
+    return { coins: Math.max(0, Math.round(Number(raw.coins) || 0)), best, unlocked };
+  }
+  let prof = { coins: 0, best: {}, unlocked: new Set() };
+  const unlockedOf = (id) => prof.unlocked.has(id);
+  // 推荐的那场：第一个开着又还没通关的；都通关了就退到最近开着的最后一场
+  const recommended = () => MISSIONS.find((m) => unlockedOf(m.id) && !prof.best[m.id])
+    || [...MISSIONS].reverse().find((m) => unlockedOf(m.id))
+    || MISSIONS[0];
 
   const ICONS = {
     // 侧视机器狗：躯干 + 颈 + 头 + 吻 + 耳 + 尾 + 四条腿，34px 下也认得出
@@ -301,19 +351,23 @@
 
   const $ = (s) => document.querySelector(s);
   const listEl = $('#list'), marksEl = $('#marks'), briefEl = $('#brief');
-  let cur = -1;
+  const missionsEl = $('#b-missions');
+  let cur = -1;          // 当前选中的玩法入口
+  let curMission = null; // 当前选中的行动（只有零号码头下面有）
 
   // 目录行
   OPS.forEach((op, i) => {
     const row = document.createElement('div');
-    row.className = `row ${op.done ? 'done' : 'todo'}`;
-    row.innerHTML = `<span class="tick">${op.done ? TICK_DONE : TICK_TODO}</span>
+    row.className = 'px-row';
+    row.innerHTML = `<span class="tick">${TICK_TODO}</span>
       <span><span class="name">${op.name}</span><span class="sub">${op.code} · ${op.en}</span></span>
-      <span class="st">${op.state}</span>`;
+      <span class="st"></span>`;
     row.addEventListener('click', () => select(i));
     row.addEventListener('dblclick', () => deploy(i));
     listEl.appendChild(row);
     op.row = row;
+    op.st = row.querySelector('.st');
+    op.tick = row.querySelector('.tick');
   });
 
   // 地图钉子
@@ -332,7 +386,7 @@
   function select(i) {
     cur = i;
     OPS.forEach((op, k) => {
-      op.row.classList.toggle('on', k === i);
+      op.row.toggleAttribute('data-on', k === i);
       op.mk_el.classList.toggle('on', k === i);
     });
     const op = OPS[i];
@@ -341,27 +395,135 @@
     $('#b-en').textContent = op.en;
     $('#b-desc').textContent = op.desc;
     $('#b-meta').innerHTML = op.meta.map(([k, v]) => `<li>${k} — <b>${v}</b></li>`).join('');
-    $('#b-go').textContent = op.go || '部 署';
+    // 有行动的玩法（零号码头）下面要再选一场；选中的那场默认是「开着又还没通关」的那场
+    if (op.missions) {
+      missionsEl.hidden = false;
+      if (!curMission || !unlockedOf(curMission)) curMission = recommended().id;
+      renderMissions();
+    } else {
+      missionsEl.hidden = true;
+      missionsEl.innerHTML = '';
+    }
+    updateGo();
     briefEl.classList.add('on');
   }
 
   function clear() {
     cur = -1;
     briefEl.classList.remove('on');
-    OPS.forEach((op) => { op.row.classList.remove('on'); op.mk_el.classList.remove('on'); });
+    OPS.forEach((op) => { op.row.removeAttribute('data-on'); op.mk_el.classList.remove('on'); });
   }
 
   function deploy(i) {
     if (i < 0) return;
-    location.href = OPS[i].href;
+    const op = OPS[i];
+    if (op.missions) {
+      if (!curMission) return flash('先选一场行动');
+      // 带上行动 id：进游戏直接开这一场，不再让人在游戏里选第二遍
+      location.href = ROOT + 'fps/?mission=' + encodeURIComponent(curMission);
+      return;
+    }
+    location.href = op.href;
   }
+
+  // 目录右侧的状态：和游戏里读的是同一份档案
+  function refreshStatus() {
+    const cleared = MISSIONS.filter((m) => prof.best[m.id] && prof.best[m.id].clears > 0).length;
+    for (const op of OPS) {
+      let st;
+      if (op.id === 'dock') st = cleared > 0 ? `已肃清 ${cleared}/${MISSIONS.length}` : `金币 ${prof.coins}`;
+      else if (op.id === 'hound') st = '3 处中继';
+      else st = '20 个角色';
+      op.st.textContent = st;
+      const done = op.id === 'dock' && cleared >= MISSIONS.length;
+      op.row.toggleAttribute('data-done', done);
+      op.tick.innerHTML = done ? TICK_DONE : TICK_TODO;
+    }
+  }
+
+  // 行动卡：和游戏内浮层用的是同一套 .px-card
+  function renderMissions() {
+    missionsEl.innerHTML = MISSIONS.map((m, i) => {
+      const locked = !unlockedOf(m.id);
+      const best = prof.best[m.id];
+      const sel = m.id === curMission;
+      const prev = MISSIONS[i - 1];
+      const num = (m.code.match(/\d+/) || [''])[0];
+      return `<button class="px-card" type="button" data-mission="${m.id}"${sel ? ' data-sel' : ''}${locked ? ' data-locked' : ''}>
+        <span class="thumb">${num}</span>
+        <span class="code">${m.code} · ${m.map}</span>
+        <span class="name">${m.name}</span>
+        <span class="where">${m.sub || ''}</span>
+        <span class="brief">${m.brief}</span>
+        <span class="foot">
+          <span class="px-tag"${m.tag === '高风险' ? ' data-hi' : ''}>${m.tag || '常规'}</span>
+          <span>奖励 ${m.reward}</span>
+          <span class="push"${best ? ' data-ok' : ''}>${best ? `已通关 ${best.clears} 次` : '未通关'}</span>
+        </span>
+        ${locked ? `<span class="lock">通关「${prev ? prev.name : ''}」解锁</span>` : ''}
+      </button>`;
+    }).join('');
+  }
+
+  function updateGo() {
+    const op = cur >= 0 ? OPS[cur] : null;
+    const btn = $('#b-go');
+    if (op && op.missions) {
+      btn.textContent = curMission ? '部 署' : '先选行动';
+      btn.disabled = !curMission;
+      return;
+    }
+    btn.textContent = op ? (op.go || '进 入') : '进 入';
+    btn.disabled = false;
+  }
+
+  // 轻提示：动作不对时说一句，不打断流程
+  let toastTimer = 0;
+  function flash(text) {
+    const el = $('#toast');
+    el.textContent = text;
+    el.setAttribute('data-on', '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.removeAttribute('data-on'), 2200);
+  }
+
+  missionsEl.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-mission]');
+    if (!card) return;
+    const id = card.dataset.mission;
+    if (!unlockedOf(id)) return flash('还没解锁：先通关前一个行动');
+    curMission = id;
+    renderMissions();
+    updateGo();
+  });
 
   $('#b-go').addEventListener('click', () => deploy(cur));
   $('#b-close').addEventListener('click', clear);
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') clear();
-    if (e.key === 'Enter' && cur >= 0) deploy(cur);
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= OPS.length) select(Number(e.key) - 1);
+    if (e.key === 'Escape') return clear();
+    if (e.key === 'Enter' && cur >= 0) { e.preventDefault(); return deploy(cur); }
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= OPS.length) return select(Number(e.key) - 1);
+    // 方向键在行动之间移动：和用鼠标点卡片是一回事
+    if (cur >= 0 && OPS[cur].missions && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      const n = MISSIONS.length;
+      const i = Math.max(0, MISSIONS.findIndex((m) => m.id === curMission));
+      const d = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+      const next = MISSIONS[(i + d + n) % n];
+      if (!unlockedOf(next.id)) return flash('还没解锁：先通关前一个行动');
+      curMission = next.id;
+      renderMissions();
+      updateGo();
+    }
+  });
+
+  // 行动表到位后重算解锁状态和目录上的进度
+  prof = readProfile();
+  refreshStatus();
+  loadMissions().then(() => {
+    prof = readProfile();
+    refreshStatus();
+    if (cur >= 0) select(cur);
   });
 
   // 时钟
