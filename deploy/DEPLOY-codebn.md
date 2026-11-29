@@ -88,6 +88,14 @@ tar -xzf /path/to/dock-zero-<日期>-zero.tar.gz -C zero
 
 解开后应该直接是 `zero/index.html`、`zero/fps/index.html`、`zero/assets/`、`zero/models/`。
 
+或者用仓库里的一键脚本（校验 sha256 → 解到临时目录 → 整体换过去 → 打印验收结果）：
+
+```bash
+bash deploy/deploy-codebn.sh /path/to/dock-zero-<日期>-zero.tar.gz
+```
+
+它不会碰官网其它目录，旧的 `zero/` 会先改名留一份（`zero.bak.<时间戳>`），回滚时换回去就行。
+
 ## 四、排行榜服务
 
 排行榜是独立进程（`server/`，零 npm 依赖，只用 Node 内置模块），和静态站点分开跑。
