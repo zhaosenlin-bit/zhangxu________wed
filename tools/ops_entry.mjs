@@ -1,6 +1,6 @@
 // 构建收尾：把 dist 的入口换成「行动地图」，零号码头本体挪到 /fps/。
 // dist 布局：/ = 行动入口页 · /fps/ = 零号码头 · /ops/hound.html = 港口猎犬
-// 产物目录可以换（桌面版要的是 base=/ 的另一份构建）：设 DIST_DIR=dist-desktop
+// 产物目录可以换（本地启动和桌面版要的是 base=/ 的另一份构建）：设 DIST_DIR=dist-local
 import { copyFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';

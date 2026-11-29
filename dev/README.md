@@ -62,6 +62,25 @@ startHarness(async ({ THREE, scene, mats, gear, view }) => {
 | `node tools/check_students_card.mjs` | 用线上真实 CSS 渲染 patched 页，验卡片位置、轮播、链接 | `shots/students-card.png` |
 | `node server/smoke.mjs` | 服务端与前端契约回归（157 项） | 逐项 PASS |
 
+**两份构建产物，别搞混**（资源地址按 base 拼，base 错了就是一片 404）：
+
+| 目录 | base | 谁在用 |
+|---|---|---|
+| `dist/` | `/zero/` | 官网 `codebn.cn/zero/` 的线上产物（`release:codebn` 打的 tar.gz 就是它） |
+| `dist-local/` | `/` | 本地 `start-game.cmd` 起的服务，和 Windows 桌面安装包 |
+
+裸的 `npm run build` 写的是 `dist/`，base 是 vite 默认的 `/`。
+所以本地要跑的是 `dist-local/`：`release:desktop` 会顺手把它建出来，
+`start-game.cmd` 找不到时会自己 `npm run build -- --base=/ --outDir=dist-local` 补上
+（顺带把 `DIST_DIR=dist-local` 设上，`tools/ops_entry.mjs` 靠它放入口页）。
+
+**cmd 里的两个坑**（`start-game.cmd` 都绕开了）：
+
+- `set VAR=value && 别的命令` 会把 `&&` 前面那个空格算进值里（值变成 `value `，带尾随空格）。
+  一律写成 `set "VAR=value"`。
+- `timeout /t 1 /nobreak` 在 stdin 被重定向时会报错直接退出，等待循环一秒都不等。
+  用 `ping -n 2 127.0.0.1 >nul` 代替。
+
 **改完东西先跑本地的，再上服务器。** `tools/serve_dist.mjs` 存在的意义就是：
 线上是 nginx 把 `/zero/` 指向一个目录，本地要复现同一套路径规则，
 才能在交上去之前发现「资源指到站点根去了」这类问题。

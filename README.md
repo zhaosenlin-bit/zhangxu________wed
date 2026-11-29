@@ -146,6 +146,15 @@ npm run preview   # 在本机预览 dist/
 
 `npm run build` 实际执行两步：`vite build` 打包（`build`），完成后自动触发 `postbuild` → `node tools/ops_entry.mjs` 调整产物结构——把行动地图页放到 `dist/index.html`，游戏本体放到 `dist/fps/index.html`。两步分开是为了让 `--base` 参数只作用于 `vite build`。
 
+仓库里有**两份**构建产物，资源地址按 base 拼，用错了就是一片 404：
+
+| 目录 | base | 谁在用 |
+|---|---|---|
+| `dist/` | `/`（裸 `npm run build`）或 `/zero/`（`npm run release:codebn`） | 官网 `codebn.cn/zero/` 的线上产物 |
+| `dist-local/` | `/` | 本地 `start-game.cmd` 起的服务，和 Windows 桌面安装包（`npm run release:desktop` 生成） |
+
+本地玩用 `dist-local/`：`start-game.cmd` 会自动构建它，并用 `LAN_ROOT=dist-local` 起服务。
+
 **部署到子路径时**（例如 `https://example.com/zhangxu________wed/`）必须显式指定 base，否则 `dist/fps/` 里的模块会请求到域名根目录并 404：
 
 ```bash

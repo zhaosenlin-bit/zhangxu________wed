@@ -28,7 +28,7 @@
     ],
     "extraResources": [
       {
-        "from": "../dist-desktop",
+        "from": "../dist-local",
         "to": "dist"
       }
     ],

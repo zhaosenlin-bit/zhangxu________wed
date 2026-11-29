@@ -26,7 +26,7 @@
     "postbuild": "node tools/ops_entry.mjs",
     "preview": "vite preview",
     "release:codebn": "node tools/release_codebn.mjs --base=/zero/ --board=https://codebn.cn/zero-api",
-    "release:desktop": "node tools/release_codebn.mjs --base=/ --outdir=dist-desktop --board=https://codebn.cn/zero-api && npm --prefix desktop run dist",
+    "release:desktop": "node tools/release_codebn.mjs --base=/ --outdir=dist-local --board=https://codebn.cn/zero-api && npm --prefix desktop run dist",
     "serve:dist": "node tools/serve_dist.mjs"
   },
   "dependencies": {
