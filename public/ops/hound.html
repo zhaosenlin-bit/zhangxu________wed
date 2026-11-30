@@ -249,6 +249,8 @@ body { background: var(--ink); color: var(--bone); overflow: hidden; font-family
 .m-actions.col .btn { text-align: left; padding-left: 18px; }
 /* 结算卡上的「选择其他游戏」是链接（a），补上按钮该有的盒模型 */
 .m-actions.col a.btn { display: flex; align-items: center; text-decoration: none; text-transform: none; letter-spacing: .12em; }
+/* 回战区地图（门户）：和另外两个玩法的入口是同一个地方 */
+.m-actions a.btn { display: inline-flex; align-items: center; text-decoration: none; text-transform: none; letter-spacing: .12em; }
 .menu button:focus-visible, .menu input:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
 .btn.primary:focus-visible { outline-color: var(--bone); }
 
@@ -6129,6 +6131,7 @@ vObjP = position; vONrm = normal; vWNrm = normalize(mat3(modelMatrix) * normal);
           <button class="btn primary" data-act="deploy">Deploy</button>
           <button class="btn" data-act="settings">Settings</button>
           <button class="btn m-only-narrow" data-act="controls">Controls</button>
+          <a class="btn" href="index.html">‹ 战区地图</a>
         </div>
         <p class="m-note">Every surface, machine and sound is generated in your browser. Nothing is downloaded.</p>
       </div>
@@ -6148,6 +6151,7 @@ vObjP = position; vONrm = normal; vWNrm = normalize(mat3(modelMatrix) * normal);
         <button class="btn" data-act="settings">Settings</button>
         <button class="btn" data-act="controls">Controls</button>
         <button class="btn" data-act="restart">Restart mission</button>
+        <a class="btn" href="index.html">‹ 战区地图</a>
       </div>
     </section>
 
@@ -6168,7 +6172,7 @@ vObjP = position; vONrm = normal; vWNrm = normalize(mat3(modelMatrix) * normal);
         <div><dt>Machines destroyed</dt><dd data-f="kills">0</dd></div>
         <div><dt>Retries</dt><dd data-f="retries">0</dd></div>
       </dl>
-      <div class="m-actions col"><button class="btn primary" data-act="redeploy">Redeploy</button><a class="btn btn-hub" href="index.html">选择其他游戏</a></div>
+      <div class="m-actions col"><button class="btn primary" data-act="redeploy">Redeploy</button><a class="btn btn-hub" href="index.html">‹ 战区地图</a></div>
     </section>
 
     <div class="panel" role="dialog" aria-modal="true" aria-label="Settings and controls" tabindex="-1" hidden>

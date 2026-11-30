@@ -2,14 +2,46 @@
 
 # 零号码头 DOCK ZERO
 
-浏览器里的第一人称射击学习项目：一张码头地图、三个时段、五个区块的肃清循环，外加局域网联机与排行榜。
+浏览器里的第一人称射击学习项目：一张码头地图、四个时段、五个区块的肃清循环，外加局域网联机与排行榜。
 技术栈只有 three.js 与 Vite，几何体、材质、特效和音效基本都在代码里生成。
 
+**作品：AI 四小只** · 在线试玩 <https://codebn.cn/zero/> · 源码 <https://github.com/zhaosenlin-bit/zhangxu________wed>
+
+[![CI](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/ci.yml/badge.svg)](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/ci.yml)
+[![Pages](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/pages.yml/badge.svg)](https://zhaosenlin-bit.github.io/zhangxu________wed/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![three.js](https://img.shields.io/badge/three.js-r187-000000.svg)](https://threejs.org/)
+[![Vite](https://img.shields.io/badge/vite-8-646CFF.svg)](https://vite.dev/)
+[![Node](https://img.shields.io/badge/node-%5E20.19%20%7C%7C%20%3E%3D22.12-339933.svg)](https://nodejs.org/)
+[![平台](https://img.shields.io/badge/platform-Windows%20%7C%20Web-EAEAEA.svg)](https://github.com/zhaosenlin-bit/zhangxu________wed/releases)
 
 <img src="docs/images/hero-night.jpg" width="900" alt="雨后的夜晚，集装箱堆场，仓库屋顶亮着 DOCK 0 的灯牌">
 
 </div>
+
+---
+
+## 目录
+
+| 章节 | 内容 |
+|---|---|
+| [在线预览](#在线预览) | GitHub Pages 上的可直接访问地址 |
+| [线上发布形态（codebn.cn）](#线上发布形态codebncn) | 主发布形态与部署入口 |
+| [一、这个仓库是什么](#一这个仓库是什么) | 组成、目录、约定 |
+| [二、环境要求](#二环境要求) | Node、浏览器、显卡要求 |
+| [三、本地运行](#三本地运行) | 开发、构建、独立显卡设置 |
+| [四、局域网联机服务](#四局域网联机服务) | 房间与中继 |
+| [五、页面与路由](#五页面与路由) | 各页面路径 |
+| [六、部署](#六部署) | 四种部署方案 |
+| [七、目录结构](#七目录结构) | 每个目录干什么 |
+| [九、常见问题](#九常见问题) | 卡顿、加载、帧率 |
+| [十、素材与许可](#十素材与许可) | 第三方素材清单 |
+| [十一、交付说明](#十一交付说明) | 验收数据与交付物 |
+
+社区文件：[贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) ·
+[安全问题反馈](SECURITY.md) · [更新记录](CHANGELOG.md) · [第三方许可](THIRD_PARTY_NOTICES.md) ·
+[素材来源](public/assets/README.md) · [排行榜服务文档](server/README.md) ·
+[codebn.cn 部署手册](deploy/DEPLOY-codebn.md)
 
 ---
 
@@ -29,9 +61,34 @@
 
 从总入口进入即可：选中行动卡后按「部署」按钮（或双击卡片）跳转。
 
-**首次打开需要等待**：主游戏要下载约 5.7 MB 的模型与照片级贴图，作战人员库每个角色 0.4–2.8 MB。浏览器标签页内会显示加载进度，请勿在加载中关闭页面。
+**首次打开需要等待**：主游戏要下载约 3.5 MB 的模型与照片级贴图，作战人员库每个角色 0.4–2.8 MB。浏览器标签页内会显示加载进度，请勿在加载中关闭页面。
 
 > **联机说明**：多人玩法依赖 `server/lan.js` 的 WebSocket 中继。GitHub Pages 只托管静态文件，因此线上站点仅支持单人模式；需联机时按第四节的「局域网服务」在本机或服务器启动。
+
+---
+
+## 线上发布形态（codebn.cn）
+
+零号码头是**浏览器游戏**，所以主发布形态是「点开即玩」的在线子路径，不是「源码 + 安装包」那种下载式交付。
+两种形态同时存在，各管各的场景：
+
+| 形态 | 地址 | 场景 | 怎么更新 |
+|---|---|---|---|
+| **在线试玩（主）** | `https://codebn.cn/zero/` | 家长、学生、课上随手玩；手机扫码就能试 | 传静态文件，秒级生效 |
+| PWA 安装（辅） | 浏览器「添加到桌面」 | 想留个桌面图标、断网也能玩 | 跟在线版一起更新 |
+| Windows 安装包（辅） | 官网「学生作品」卡片下载 | 学校机房、展台、离线场合 | 重新打包 |
+
+**为什么主形态能成立**：项目本来就是纯静态 WebGL（three.js + Vite），构建产物是一堆静态文件；
+所有资源地址都按站点根拼（`import.meta.env.BASE_URL`），换到任意子路径都能跑。
+官网课件库 `/leqixiang/` 已经是同一套挂法（静态目录 + nginx 挂子路径），运维成本几乎为零。
+
+**为什么还留安装包**：「要离线、要装在展台电脑上、能看源码学习」这三个需求同样成立，
+所以安装包和绿色版都做——和官网上的「动物足球」形态对齐，但主入口是在线试玩。
+
+**排行榜**：独立进程 `server/board.js`（零 npm 依赖），用 Docker 跑在 `127.0.0.1:8823`，
+由 nginx 反代成同源的 `/zero-api/`。同源就不用跨域，浏览器不会拦。
+
+完整的部署步骤、nginx 片段、验收命令见 [`deploy/DEPLOY-codebn.md`](deploy/DEPLOY-codebn.md)。
 
 ---
 
@@ -77,6 +134,41 @@ npm run dev     # 默认 http://localhost:5173
 - 低配机器：地址后加 `?lite`，例如 `http://localhost:5173/?lite`，用最省的画质配置启动。
 - 画质档位：菜单 → 设置 → 低 / 中 / 高 / 超高（默认高）。
 
+### 首次进图慢？让浏览器走 ANGLE Vulkan
+
+Windows 上 Chrome 默认用 Direct3D11 跑 WebGL。这一场有 77 个着色器程序，D3D11 的驱动内部是**一条一条串行编译**的：同一台机器实测编译阶段 24–30 秒，整局启动 40–46 秒。同一张卡、同一份着色器换成 ANGLE Vulkan，驱动真正并行，编译阶段 0.8–1.5 秒，整局启动 5–8 秒，**快 5 倍以上**。
+
+这不是降画质换速度：着色器、贴图、后处理全部是同一份，只是换驱动路径。两个后端各截一张同机位图逐像素比，平均通道差 4.5/255，和同一后端连跑两次的 3.8/255 是同一个量级——差异来自雨滴和敌人所在的动作阶段，不是后端。
+
+仓库根的 `start-game.cmd` 已经写好开关：先 `npm run build`，再双击它。它会起 `server/lan.js`，然后用
+`--force_high_performance_gpu --use-angle=vulkan --enable-features=Vulkan`
+打开 <http://127.0.0.1:8300/>（战区地图入口）。
+
+Chrome 已经在运行时，新窗口的参数会被旧进程吞掉，所以脚本这时会自动用一份独立的游戏配置（`%LOCALAPPDATA%\DockZeroChrome`）开新窗口——这份配置的存档是独立的。想沿用原来的存档，先关掉所有 Chrome 窗口再双击脚本，它会用平常的配置打开。
+
+想让**普通方式打开的 Chrome** 也走独显（不经过脚本）：Windows 设置 → 系统 → 显示 → 显卡 → 添加 `chrome.exe` → 高性能；或者 NVIDIA 控制面板 → 管理 3D 设置 → 程序设置 → 选 Google Chrome → 高性能 NVIDIA 处理器。Chrome 不会被系统当成游戏自动挑独显，这一步得手动加一次。
+
+加载页最后会依次显示 95%「收尾…」、98%「准备画面…」、100%「进入行动地图…」。98% 那一段是在拍第一帧的阴影图、倒影和模型贴图（独显上 0.2–0.7 秒，核显更久），不是卡死。
+
+手动启动也等价：
+
+```bat
+chrome.exe --force_high_performance_gpu --use-angle=vulkan --enable-features=Vulkan http://localhost:8300/
+```
+
+直接用普通方式打开、这局检测到走的是 D3D11 时，游戏内会浮一条提示告诉你可以这样提速。驱动不支持 Vulkan 时 Chrome 会自己退回 D3D11，游戏照常能玩，只是加载慢。
+
+**这张机器上的实测（GTX 1060 + Intel UHD 630，1920×1080）**
+
+| 跑在哪 | 画质 | 帧率 |
+|---|---|---|
+| Chrome 默认（Intel 核显） | 高 | 约 5 帧 |
+| Chrome 默认（Intel 核显） | 低 | 约 13 帧 |
+| `start-game.cmd`（GTX 1060 + Vulkan） | 高 | 约 45 帧 |
+| `start-game.cmd`（GTX 1060 + Vulkan） | 中 | 约 60 帧 |
+
+Chrome 在双显卡机器上默认挑核显，这一场在核显上无论怎么调画质都跑不动，所以进游戏后顶栏会显示「核显 · D3D11」，行动地图上方还有一条醒目提示。换独显后觉得还想更顺，就在行动地图那一页点「画质 → 中」，帧率能到 60 左右。
+
 ### 生产构建与预览
 
 ```bash
@@ -85,6 +177,15 @@ npm run preview   # 在本机预览 dist/
 ```
 
 `npm run build` 实际执行两步：`vite build` 打包（`build`），完成后自动触发 `postbuild` → `node tools/ops_entry.mjs` 调整产物结构——把行动地图页放到 `dist/index.html`，游戏本体放到 `dist/fps/index.html`。两步分开是为了让 `--base` 参数只作用于 `vite build`。
+
+仓库里有**两份**构建产物，资源地址按 base 拼，用错了就是一片 404：
+
+| 目录 | base | 谁在用 |
+|---|---|---|
+| `dist/` | `/`（裸 `npm run build`）或 `/zero/`（`npm run release:codebn`） | 官网 `codebn.cn/zero/` 的线上产物 |
+| `dist-local/` | `/` | 本地 `start-game.cmd` 起的服务，和 Windows 桌面安装包（`npm run release:desktop` 生成） |
+
+本地玩用 `dist-local/`：`start-game.cmd` 会自动构建它，并用 `LAN_ROOT=dist-local` 起服务。
 
 **部署到子路径时**（例如 `https://example.com/zhangxu________wed/`）必须显式指定 base，否则 `dist/fps/` 里的模块会请求到域名根目录并 404：
 
@@ -235,6 +336,25 @@ server {
 
 **联机地址的推导规则**（`src/net/lan.js`）：地址栏有 `?lan=...` 时直接用；页面端口是 `8300` 时用同源；其余情况连「当前主机名 + 8300 端口」，HTTPS 页面自动用 `wss:`。因此 HTTPS 站点必须为 8300 端口配置 TLS（且最好同域），否则浏览器会拦截混合内容。
 
+### 方案 D：官网子路径（codebn.cn/zero）
+
+这是本项目**实际使用的方案**：
+
+```bash
+npm run release:codebn     # 构建 + 四项校验 + 打成 tar.gz
+```
+
+产物 `release/dock-zero-<日期>-zero.tar.gz` 解到网站根下的 `zero/` 目录即可，
+nginx 加一段 `location ^~ /zero/`，排行榜反代成 `location ^~ /zero-api/`。
+细节见 [`deploy/DEPLOY-codebn.md`](deploy/DEPLOY-codebn.md)。
+
+另有两个配套产物：
+
+| 命令 | 产物 | 用途 |
+|---|---|---|
+| `npm run release:desktop` | `release/desktop/DockZero-Setup-1.0.0.exe`、`DockZero-1.0.0-portable.exe` | Windows 安装包与免安装绿色版 |
+| `node tools/inject_students_card.mjs --fetch` | `deploy/codebn-site/students.patched.html` | 官网「学生作品」页的收录卡片 |
+
 ---
 
 ## 七、目录结构
@@ -263,6 +383,9 @@ server {
 │   ├── models/                # 人形、武器、直升机模型
 │   └── ops/                   # 行动地图页、角色页、皮肤页、模型查看器
 ├── server/lan.js              # 静态站点 + WebSocket 房间中继（零依赖）
+├── server/board.js            # 全站排行榜服务（零依赖，可 Docker 化）
+├── desktop/                   # Electron 外壳：Windows 安装包 / 免安装绿色版
+├── deploy/                    # 官网部署文档、nginx 片段、学生作品卡片
 ├── tools/                     # 构建收尾（ops_entry.mjs）与验收脚本（截图、启动耗时、联机）
 ├── dev/                       # 开发期校准页（材质、HUD、音频、特效单页调试）
 └── docs/images/               # 文档配图
@@ -326,3 +449,21 @@ server {
 - 已针对**线上部署**做过浏览器级点击链路验收：从总入口依次选中「港口猎犬／零号码头／作战人员库」三张卡并点「部署」，分别落到 `/ops/hound.html`、`/fps/`、`/ops/chars.html`，标题正确、控制台零报错、无 4xx/5xx；游戏 `__dbg.ready` 为真，游戏内「战区地图」按钮正确回到 `/ops/index.html`；档案页、皮肤页的「返回战区地图」可点且跳转正确。
 - 为使子路径部署真正可用，修复了三类原有缺陷：`npm run build -- --base=...` 的参数此前被追加到脚本链末端（未传给 `vite build`），改为 `postbuild` 钩子分离执行；`src/game/plane_model.js` 的模型地址由硬编码 `/models/plane.glb` 改为 `import.meta.env.BASE_URL` 前缀；入口页行动卡、游戏内「战区地图」「选择其他游戏玩」、各页「返回战区地图」共 8 处根绝对链接改为按站点根拼接。根路径部署行为不变，已两套部署分别验收。
 - 原项目的设计笔记与技术细节（画面实现、性能取舍、写作过程）保留在 [PROJECT-NOTES.md](PROJECT-NOTES.md)。
+
+### 面向 codebn.cn 上线的补充验收
+
+- **启动耗时**（GTX 1060 + ANGLE Vulkan，1920×1080）：ready 6.2 秒、首帧 145 毫秒、
+  前 12 帧 `[145,14,12,10,9,9,11,8]` 毫秒、着色器程序 88 个、控制台零错误。
+  加载页 1%→生成贴图、29%→下载照片贴图、72%→布置关卡、74%→烘分区贴图、80%→直升机、
+  90%→反射探针、95%→收尾、98%→准备画面、100%→进入行动地图。
+- **照片贴图转 WebP**：12 张 1k 贴图 7.45 MB → 2.33 MB（-69%），整包 44.38 MB → 37.5 MB，
+  启动网络下载量 9.06 MB → 3.51 MB。**画质未降**：保留原图 ICC 配置文件，
+  逐像素平均差 ≤ 3.13/255，画面级差异不高于同版本两次跑的噪声基线
+  （对照脚本 `tools/photo_ab.mjs`）。
+- **发布包**：`release/dock-zero-20261129-zero.tar.gz`，98 个文件 / 49.1 MB（未压缩），
+  sha256 `d617ac058345d21a4e4ea298f2acd7309285926a2b6744e6d96a5d73cad07a4e`。
+- **桌面绿色版冷启动**（全新 profile）：boot 6.0 秒、首帧 144 毫秒、
+  GPU `ANGLE (NVIDIA, Vulkan 1.4.312 … GeForce GTX 1060)`、88 个程序、控制台零错误。
+- **回归测试**：`node server/smoke.mjs` 157 项全过；
+  `node tools/ui_check.mjs http://127.0.0.1:8399/zero` 走通
+  门户 → 选行动 → 部署 → 游戏内浮层的全链路。

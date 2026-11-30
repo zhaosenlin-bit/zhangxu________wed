@@ -17,6 +17,10 @@ import { missionById, MISSION_ORDER } from './meta/missions.js';
 import { Lan } from './net/lan.js';
 import { NetSession } from './net/session.js';
 import { loadHeli } from './game/plane_model.js';
+import { gpuInfo } from './engine/gpu.js';
+import { seg, bootStats } from './engine/bootmark.js';
+import { compileScene, compileMaterials } from './engine/precompile.js';
+import { registerPWA } from './engine/pwa.js';
 
 const canvas = document.getElementById('view');
 const pipeline = new Pipeline(canvas);
@@ -30,6 +34,8 @@ const camera = new THREE.PerspectiveCamera(72, 1, 0.03, 1500);
 camera.layers.enable(1);
 scene.fog = new THREE.FogExp2(0x0c1a2e, 0.0045);
 scene.environmentIntensity = 1.5;
+// 这局跑在什么卡上。核显上启动要多花一分钟，告诉用户一句比让人干等着强
+const gpu = gpuInfo(renderer);
 
 const hud = new Hud(document.getElementById('hud'));
 // 手机/平板：没有指针锁定，改用摇杆和按键（engine/touch.js）。这一档也按省内存档起步：手机跑不动完整画质
@@ -50,49 +56,93 @@ const mission = missionById(query.get('mission') || firstOpen || MISSION_ORDER[M
 // 行动的时段是定好的（夜袭、暴雨），盖住设置里的时段；玩家在设置里改还是能改，只是重开行动会回到行动的时段
 settings.force('timeOfDay', mission.tod);
 const dbg = (window.__dbg = { pipeline, scene, fxScene, camera, hud, perf: PERF, fps: 0, ready: false, error: null });
+// 可安装（PWA）：装到桌面后断网也能打开。开发构建里不注册，免得缓存住热更新
+registerPWA();
+// 前 12 帧的渲染耗时（毫秒），启动验收用
+dbg.frameTimes = [];
+// 浏览器有没有 KHR_parallel_shader_compile：有的话链接可以在驱动那边并行，
+// 没有的话三个的 isReady() 只会立刻说「好了」，取 uniform 表就会把链接的等待全算到主线程头上
+dbg.parallelCompile = renderer.extensions.has('KHR_parallel_shader_compile');
+// 启动分段计时：每一段用 performance.measure 记一笔，名字就是段名。
+// tools/perf_boot.mjs 和验收脚本都按这个名字读，改动启动流程时不用再插临时打印。
+dbg.boot = bootStats;
 // 让出一帧给浏览器画进度条；标签页在后台时 rAF 不触发，用定时器兜底
 const nextFrame = () => new Promise((r) => {
   const id = setTimeout(r, 60);
   requestAnimationFrame(() => { clearTimeout(id); r(); });
 });
+// 等到「这一帧真的画到屏幕上」：rAF 回调之后还有一次绘制，setTimeout(0) 通常排在它后面。
+// 后台标签页没有 rAF，用 200ms 超时兜底，不会把启动卡死。
+const afterPaint = () => new Promise((r) => {
+  const id = setTimeout(r, 200);
+  requestAnimationFrame(() => setTimeout(() => { clearTimeout(id); r(); }, 0));
+});
 
 async function boot() {
   const t0 = performance.now();
   // 并行编译整场的着色器。不支持 KHR_parallel_shader_compile 的浏览器直接跳过，代价是第一帧现场编译
-  const compileAll = async () => {
-    if (typeof renderer.compileAsync !== 'function') return;
+  const compileAll = async (onTick) => {
+    // 场景是渲进 rt.scene（线性 HDR 靶子）的，不是直接渲到画布。three 按「渲到哪里」决定输出色彩空间：
+    // 渲到画布是 sRGB，渲到普通靶子是线性，这是两套完全不同的程序。
+    // 早先这里不绑靶子就开编，编出来的是画布那套 —— 运行时一行都用不到，白花三十多秒。
+    // 绑上普通靶子再编，编出来的才是运行时真正要用的那套；反射探针渲到立方体靶子，也是线性，
+    // 同一套程序，不用再编第二遍。
     try {
-      // 先编渲到屏幕的那套（驱动那边并行编，主线程只是等）
-      await renderer.compileAsync(scene, camera);
-      // 反射探针是渲到立方体贴图里的：输出色彩空间不一样，着色器是另一套程序。
-      // 不在这里先编掉的话，拍探针那一下要串行编三十多个，实测三十九秒
-      const rt = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType });
+      seg('compile');
+      const rt = pipeline.rt?.scene ?? new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType });
       renderer.setRenderTarget(rt);
       try {
-        await renderer.compileAsync(scene, camera);
+        // 先把后处理链和特效场景的程序建出来：它们都不在主 Scene 里，
+        // 不提前编的话第一帧要现编（实测 0.4 秒，核显上要几秒），
+        // 主线程一卡，加载页就僵在 95%。
+        const postMats = Object.values(pipeline.mat);
+        compileMaterials(renderer, postMats);
+        const fxMats = renderer.compile(fxScene, camera) || [];
+        // 建程序和取 uniform 表分开：链接请求一次发完，谁先链接好谁先取 uniform 表。
+        // 取表要等驱动链接完再逐个 uniform 取位置，几十个程序加起来是几万次 IPC 往返，
+        // 跟剩下的编译重叠着做，比等全编完再一次性取要快十几秒
+        dbg.compileStat = await compileScene(renderer, scene, camera, onTick, [...postMats, ...fxMats]);
       } finally {
         renderer.setRenderTarget(null);
-        rt.dispose();
+        if (!pipeline.rt?.scene) rt.dispose();
       }
+      seg('compile');
     } catch (e) {
       console.warn('[boot] 着色器并行编译没走通，改由第一帧现场编译', e);
       renderer.setRenderTarget(null);
     }
   };
-  hud.showMenu({ mode: 'loading', progress: 0, note: '准备中…' });
+  hud.showMenu({ mode: 'loading', progress: 0, note: gpu.weak ? '准备中…（核显：首次加载约一分钟）' : '准备中…' });
   await nextFrame();
   const texgen = new TexGen(renderer);
   texgen.scale = lite ? 0.5 : 1;
   const mats = new Materials(texgen, pipeline);
-  await mats.build((p, name) => hud.showMenu({
+  seg('texgen');
+  await mats.build((p, name, note) => hud.showMenu({
     mode: 'loading', progress: p * 0.7,
-    note: name === 'photo' ? '对齐照片贴图…' : `生成贴图 · ${name}`,
+    note: note ?? (name === 'photo' ? '对齐照片贴图…'
+      : name.startsWith('link') ? `编译贴图着色器… 已 ${name.slice(5)} 秒`
+      : `生成贴图 · ${name}`),
   }));
+  seg('texgen');
   const sky = new Sky();
   scene.add(sky.mesh);
+  seg('sky:env');
   sky.bakeEnvironment(renderer, scene);
+  seg('sky:env');
   hud.showMenu({ mode: 'loading', progress: 0.72, note: '布置关卡…' });
+  seg('level');
   const level = await buildLevel({ scene, mats, sky, lite, layout: mission.layout });
+  seg('level');
+  // 分区模块（办公室、楼顶、街道）各带自己的贴图配方，刚才都攒着没烘：
+  // 一次把链接请求发出去让驱动并行编，比一个一个等快三倍
+  hud.showMenu({ mode: 'loading', progress: 0.74, note: '烘分区贴图…' });
+  seg('texgen:zones');
+  await mats.flushTextures((p, name) => hud.showMenu({
+    mode: 'loading', progress: 0.74 + p * 0.04,
+    note: name.startsWith('link') ? `编译贴图着色器… 已 ${name.slice(5)} 秒` : `烘贴图 · ${name}`,
+  }));
+  seg('texgen:zones');
   // 时段模块单独加载：加载失败只是切不了时段，不拖垮启动
   try {
     const m = await import('./world/timeofday.js');
@@ -109,7 +159,9 @@ async function boot() {
   await nextFrame();
 
   // 撤离用的直升机：5.6 MB 的 GLB，和关卡一起在加载页里读完，免得开局时卡一下
+  seg('heli');
   const heli = await loadHeli();
+  seg('heli');
 
   const input = new Input(canvas);
   // 触屏：request() 不必等指针锁定（手机上根本没有），直接进局
@@ -140,21 +192,22 @@ async function boot() {
   if (lite) level.ground.enabled = false;
   hud.showMenu({ mode: 'loading', progress: 0.85, note: '编译着色器…（第一次进图要慢一点）' });
   await nextFrame();
-  // 编译期间主线程是空的（等待都在驱动那边），每半秒把秒数写回加载页：卡住的时候玩家能看出还在走
+  // 编译期间主线程大部分是空的（等待都在驱动那边），把秒数写回加载页：卡住的时候玩家能看出还在走
   const compileAt = performance.now();
-  const ticker = setInterval(() => {
-    const s = Math.round((performance.now() - compileAt) / 1000);
-    hud.showMenu({ mode: 'loading', note: `编译着色器… 已 ${s} 秒（第一次进图要慢一点，之后就快了）` });
-  }, 500);
+  const compileNote = () => hud.showMenu({
+    mode: 'loading',
+    note: `编译着色器… 已 ${Math.round((performance.now() - compileAt) / 1000)} 秒（第一次进图要慢一点，之后就快了）`,
+  });
   // 撤离演出和登机坪平时是隐藏的，compileAsync 会跳过隐藏对象：先亮出来一起编，编完再收起来。
   // 不先编的话，撤离那一刻直升机第一次出现，主线程要串行编几十个程序，画面会僵住不动
   game.warmExtraction(true);
-  await compileAll();
+  await compileAll(compileNote);
   game.warmExtraction(false);
-  clearInterval(ticker);
   hud.showMenu({ mode: 'loading', progress: 0.9, note: '拍反射探针…' });
   await nextFrame();
+  seg('probe');
   sky.bakeProbe(renderer, scene, new THREE.Vector3(0, 2.4, 3));
+  seg('probe');
   hud.showMenu({ mode: 'loading', progress: 0.95, note: '收尾…' });
   await nextFrame();
 
@@ -220,25 +273,35 @@ async function boot() {
     if (now - fpsAt > 250) { fpsAt = now; hud.setFps(Math.round(dbg.fps)); }
     game.update(dt);
     dbg.touch?.sync();
+    // 前 12 帧的渲染耗时：启动收尾卡不卡，看这一串就知道
+    const rt0 = performance.now();
     pipeline.render({
       scene, fxScene, camera, dt,
       beforeMain: (r) => level.ground.update(r, scene, camera, time, pipeline.frame),
     });
+    if (dbg.frameTimes.length < 12) dbg.frameTimes.push(Math.round(performance.now() - rt0));
+    if (!dbg.firstRenderMs) dbg.firstRenderMs = Math.round(performance.now() - rt0);
     input.endFrame();
     requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  // 第一帧放到收尾那一步再启动（见下面 98% 的注释），这里先只把循环定义好
   // 联机：房间、替身、伤害结算。房间里没人时这些对象都空转，不影响单机
+  seg('ui:net');
   const lan = new Lan();
   const session = new NetSession({ game, lan });
   game.netSession = session;
   game.net = lan;
   lan.on(() => { if (meta?.visible) meta.refresh(); });
+  seg('ui:net');
 
   // 界面：行动地图 / 军械库 / 联机。设置和排行榜还是用原来的 HUD 菜单（那边已经绑好排行榜后端）
+  hud.showMenu({ mode: 'loading', progress: 0.97, note: '准备行动地图…' });
   const clock = (sec) => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec)) % 60).padStart(2, '0')}`;
+  seg('ui:meta');
   const meta = new MetaUI({
-    profile, net: lan,
+    profile, net: lan, settings, gpu,
+    // 地址里指定的行动（战区地图页选完行动带着 ?mission= 进来）：浮层直接选中它，不再让人选第二遍
+    mission: mission.id,
     onStart: (id) => {
       if (lan.state.room && !lan.state.host) return meta.toast('等房主开始');
       meta.clearResult();
@@ -248,6 +311,7 @@ async function boot() {
     },
     onSettings: () => { meta.hide(); hud.showMenu({ mode: 'start' }); },
   });
+  seg('ui:meta');
   // 房间里的消息：房主开局 → 所有人进同一场行动；换了地图（码头 ↔ 迷阵）就跟住房主的图重载
   lan.onGame((m) => {
     if (m.t === 'start') {
@@ -279,9 +343,33 @@ async function boot() {
       onBack: () => { meta.clearResult(); meta.show('missions'); },
     });
   };
+  // 第一帧要拍阴影图、跑倒影、上传模型贴图，核显上要好几百毫秒到几秒。
+  // 这一帧不画完，浏览器来不及把新进度画出来，玩家看到的就是停在 95% 的加载页。
+  // 所以：先把 98% 真画到屏幕上，再跑第一帧，最后才开行动地图。
+  hud.showMenu({ mode: 'loading', progress: 0.98, note: '准备画面…' });
+  await afterPaint();
+  requestAnimationFrame(tick);
+  await afterPaint();
+  hud.showMenu({ mode: 'loading', progress: 1, note: '进入行动地图…' });
+  await afterPaint();
+  seg('ui:open');
   meta.open();
+  seg('ui:open');
   Object.assign(dbg, { meta, profile, mission, lan, session });
+  dbg.gpu = gpu;
+  dbg.renderer = renderer;
+  dbg.gpuApi = gpu.api;
+  // 核显上这局全靠 CPU 扛：程序化贴图和着色器编译都慢一大截。
+  // 提示里给出能立刻照做的办法（仓库里的 start-game.cmd），别只说一句「慢」。
+  if (gpu.weak) {
+    meta.toast(`这局跑在核显上（${gpu.name}），加载和帧率都会慢不少 —— 用仓库里的 start-game.cmd 启动可走独显`, 12000);
+  } else if (gpu.serialCompile) {
+    // D3D11 这条路驱动内部串行编着色器：同一张卡、同样的画质，Vulkan 快五倍。
+    // 给出能照做的开关，别只说一句「慢」
+    meta.toast(`这局走 Direct3D11（${gpu.name}），驱动会一个一个串行编译着色器，加载要多等二十多秒 —— 用仓库里的 start-game.cmd 启动会切到 Vulkan，画面一样、启动快五倍`, 14000);
+  }
   dbg.ready = true;
+  bootStats.total = performance.now() - t0;
   console.info(`[boot] 就绪，用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒，着色器程序 ${renderer.info.programs.length} 个`);
 }
 

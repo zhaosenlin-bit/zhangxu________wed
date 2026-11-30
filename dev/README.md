@@ -45,6 +45,67 @@ startHarness(async ({ THREE, scene, mats, gear, view }) => {
 - 改了资源加载、动态 `import()` 或 `index.html` 之后，按线上的子路径在本地核对一遍：`npm run build -- --base=/yolo-mini-fps/` 打包（Git Bash 里前面加 `MSYS_NO_PATHCONV=1`，否则这个路径会被改写成 Windows 路径），再起 `.claude/launch.json` 的 `game-pages`（端口 5185，等同 `npm run preview -- --base=/yolo-mini-fps/`），打开 `http://localhost:5185/yolo-mini-fps/?lite`。子路径下写成根路径的地址会直接 404。
 - 核对项：控制台没有报错，网络里没有 404，`__dbg.mats.photo` 为 true（照片贴图加载到了），`__dbg.game.soldiers.debugInfo().body` 是 `rig`（骨骼模型打进了包，`standin` 说明退回了胶囊小人）。
 
+## 发布与验收工具
+
+发布到官网（`codebn.cn/zero/`）相关的脚本都在 `tools/` 与 `deploy/`，不动游戏代码：
+
+| 命令 | 做什么 | 产物 |
+|---|---|---|
+| `npm run release:codebn` | 构建（`--base=/zero/`）+ 四项校验 + 打 tar.gz | `release/dock-zero-<日期>-zero.tar.gz` |
+| `npm run release:desktop` | 构建 `base=/` 的一份 + 校验 + 打包 Windows 安装包与绿色版 | `release/desktop/DockZero-Setup-1.0.0.exe`、`DockZero-1.0.0-portable.exe` |
+| `node tools/serve_dist.mjs --port=8399` | 把 `dist/` 按 `/zero/` 子路径挂起来（复现线上 nginx 挂法） | http://127.0.0.1:8399/zero/ |
+| `node tools/ui_check.mjs http://127.0.0.1:8399/zero` | 门户 → 选行动 → 部署 → 游戏内浮层，全链路点一遍 | 控制台报告 |
+| `node tools/perf_boot.mjs http://127.0.0.1:8399/zero/fps/` | 启动分段耗时、前 12 帧毫秒数、着色器程序数 | 控制台报告 |
+| `node tools/desktop_check.mjs --exe=... --fresh` | 桌面版冷启动：全新 profile、GPU 后端、启动耗时 | 控制台报告 |
+| `node tools/shots_release.mjs http://127.0.0.1:8399/zero` | 出发布用三张截图 | `shots/release-*.webp` |
+| `node tools/inject_students_card.mjs --fetch` | 拉线上 `students.html`，幂等插入作品卡片 | `deploy/codebn-site/students.patched.html` |
+| `node tools/check_students_card.mjs` | 用线上真实 CSS 渲染 patched 页，验卡片位置、轮播、链接 | `shots/students-card.png` |
+| `node server/smoke.mjs` | 服务端与前端契约回归（157 项） | 逐项 PASS |
+
+**两份构建产物，别搞混**（资源地址按 base 拼，base 错了就是一片 404）：
+
+| 目录 | base | 谁在用 |
+|---|---|---|
+| `dist/` | `/zero/` | 官网 `codebn.cn/zero/` 的线上产物（`release:codebn` 打的 tar.gz 就是它） |
+| `dist-local/` | `/` | 本地 `start-game.cmd` 起的服务，和 Windows 桌面安装包 |
+
+裸的 `npm run build` 写的是 `dist/`，base 是 vite 默认的 `/`。
+所以本地要跑的是 `dist-local/`：`release:desktop` 会顺手把它建出来，
+`start-game.cmd` 找不到时会自己 `npm run build -- --base=/ --outDir=dist-local` 补上
+（顺带把 `DIST_DIR=dist-local` 设上，`tools/ops_entry.mjs` 靠它放入口页）。
+
+**cmd 里的两个坑**（`start-game.cmd` 都绕开了）：
+
+- `set VAR=value && 别的命令` 会把 `&&` 前面那个空格算进值里（值变成 `value `，带尾随空格）。
+  一律写成 `set "VAR=value"`。
+- `timeout /t 1 /nobreak` 在 stdin 被重定向时会报错直接退出，等待循环一秒都不等。
+  用 `ping -n 2 127.0.0.1 >nul` 代替。
+
+**改完东西先跑本地的，再上服务器。** `tools/serve_dist.mjs` 存在的意义就是：
+线上是 nginx 把 `/zero/` 指向一个目录，本地要复现同一套路径规则，
+才能在交上去之前发现「资源指到站点根去了」这类问题。
+
+`npm run release:codebn` 的四项校验（任意一项不过就不出包）：
+入口页与游戏本体都在、产物里没有残留 `/src/` 源码引用、资源前缀按 base 改好、
+HTML 里引用的本地文件都真实存在。
+
+### 照片贴图转 WebP
+
+照片级贴图在 `public/assets/tex/polyhaven` 下，**仓库里存的是 Poly Haven 的原始 JPG**，
+上线用的是同目录下的 WebP（12 张 1k，7.45 MB → 2.33 MB）。
+
+- 转码：`python tools/photo_webp.py`（目录写死在脚本里；默认 diff/arm q=90、nor_gl q=95）
+- 只校验不写：`python tools/photo_webp.py --check`
+- **ICC 配置文件必须保留**：`container_side` 的底色带 Poly Haven 自家的 `container_wall.icm`，
+  丢了整体偏色，实测平均差 19/255。脚本会自动带上。
+- 等价性对照：`node tools/photo_ab.mjs` 复制一份 dist 做 JPG 对照产物，
+  同版本跑两遍当噪声基线，再做源图级像素比对。
+- 产物里只有 WebP：`tools/ops_entry.mjs` 在 postbuild 阶段删掉所有 `.jpg`
+  以及没用上的 `corrugated_iron_02`。
+
+运行时（`src/gfx/photo_tex.js`）先请求 `.webp`，取不到再退回 `.jpg`；
+下载进度回调喂给加载页，避免看着像卡住。整批超时 30 秒。
+
 ## 分区模块
 
 堆场以外的区域各是一个模块：`src/world/zones/<名>.js` 导出 `build(ctx)`，`level.js` 建完堆场后依次调用，某个模块抛错只会少掉那一块。总平面、标高、门洞、哪道墙归谁建都在 `src/world/plan.js`。
@@ -133,6 +194,18 @@ startHarness(async ({ THREE, scene, mats, gear, view }) => {
 - 同一轮改完以后（阴影调度、倒影、体积雾三项全开，高画质、堆场中央、第 5 波、144 帧）：draw call 880 降到 495，三角形 361 万降到 192 万，GL 调用 8152 降到 5248；超高 1067 降到 528、460 万降到 209 万；60 帧时高画质 869 降到 817。2560×1440 的 gpu 中位数，阴影加倒影两项同页面连推 10.6 降到 9.6，体积雾一项交替量 8.6 降到 7.6。剩下的填充成本（同页面逐项关掉）：体积雾约 1.4（改前 2.5），倒影 0.6，AO 0.35，粒子层 0.3；渲染比例降到 0.8 能再省 2.5。
 - 超高不再按系统缩放放大出图（`game.js` 的 `QUALITY.ultra.maxPixelRatio` 2 改 1）：4K 屏开 150% 缩放时原来渲染 3840×2160，是高档的 2.25 倍像素。同一页面交替量（视口 2560×1440，每帧后 `readPixels` 等 GPU 画完，机器上有别的负载）：高 2560×1440 中位数 16.8 毫秒，超高 4032×2268 中位数 33.8 毫秒。想要更锐的画面再单独加渲染分辨率选项，不绑在画质档上。
 - 喷气的画面效果（`player.dash`，视野、模糊、速度线、枪的位移都乘它）在 `src/game/player.js`：前三分之二全开，之后按 `DASH_EASE × (1 - u²)` 随减速收，结束时剩 0.3，结束后按 `DASH_FADE`（16 每秒）收完，视野往回收时按 `DASH_FOV_BACK`（30 每秒）跟；`dashF`、`dashS` 每帧按当前偏航重算，模糊方向跟着视角转。结束后 100 毫秒视野只多 1.6 度（原来 9.7 度），模糊 0.06（原来 0.5）。位移和速度曲线没动。
+
+### 2026-11-28：ANGLE 后端是启动慢的主要瓶颈
+
+- 同一份代码、同一张 GTX 1060，只换 `--use-angle`：D3D11 整局 40–46 秒（`boot:compile` 24.4–29.7 秒），Vulkan 5.7–8.2 秒（`boot:compile` 0.68–1.53 秒）。`compileStat` 里 `pollMs` 只有 0.18–0.37 秒，说明慢在驱动**链接**本身而不是主线程轮询：`readyHist` 在 D3D11 上一路铺到 29 秒，就是一个一个串行编完。
+- 判定写在 `src/engine/gpu.js`（`api` / `serialCompile`），`main.js` 在 D3D11 上浮一句提示，让玩家用 `start-game.cmd` 换 Vulkan。核显提示（`gpu.weak`）和这条互斥。
+- 画质没变：`tools/play_bench.mjs` 两个后端各截一张同机位图，`tools/img_diff.mjs` 逐像素比。跨后端平均通道差 4.48、同后端两次 3.77，差异都来自雨滴和敌人所处动作阶段（`pctOver32` 1.64% 对 1.04%），不是后端。着色器、贴图、后处理走的是同一套源码。
+- 量法：`PERF_GPU=d3d11|vulkan PERF_OUT=.run/perf-x.json node tools/perf_boot.mjs`；进局帧率与截图用 `node tools/play_bench.mjs <url> d3d11|vulkan <名字>`；逐像素比用 `node tools/img_diff.mjs <http 地址 a> <http 地址 b>`（先切到同源页面，图片画进 canvas 才不会被跨源污染）。
+- 这台机器上 Chrome 开着自己的标签页时会抢 GPU，两次测量差得很开（Vulkan 5.7 秒和 24.7 秒各测到过）。比较优劣要在同一轮连跑，别拿不同时间的绝对值直接比。
+- 2026-11-28 补测 1920×1080（`BENCH_W=1920 BENCH_H=1080 node tools/play_bench.mjs <url> auto|vulkan <名字>`，加 `BENCH_QUALITY=low|medium|high` 切档）：Chrome 默认（Intel UHD 630，D3D11）高画质 191–234 毫秒（5.2 帧）、低画质 76–100 毫秒（13 帧）；`--force_high_performance_gpu --use-angle=vulkan`（GTX 1060）高画质 21.6–25 毫秒（41–46 帧）、中画质 15.9–17.1 毫秒（58–63 帧）。核显这边不是「降档能救」的量级，只能换独显。
+- 因为 Chrome 默认挑核显，游戏里加了两处提示：顶栏的 `.meta-gpu` 徽标（`弱` 时标黄，title 给完整 renderer 和启动办法）、行动地图上方 `.meta-warn` 警示条；同时 `MetaUI` 接了 `settings`，行动地图的 `.meta-quality` 里可以直接切低/中/高/超高（和设置页同一项，会持久化）。
+- 2026-11-28 修「卡在 95%」：后处理链（`pipeline.mat` 的 9 个全屏材质）和特效场景都不在主 `Scene` 里，`compileScene` 编不到，第一帧会现编——Vulkan 实测 431 毫秒、D3D11 673 毫秒，主线程卡着，浏览器来不及画出新进度，看起来就停在 95%。`src/engine/precompile.js` 加了 `compileMaterials`，`main.js` 先把后处理材质挂到临时场景建程序、把 `fxScene` 一起编，再一起轮询；第一帧降到 207 毫秒（Vulkan）。收尾顺序也改了：98%「准备画面…」→ 真正画一帧（`afterPaint`）→ 100%「进入行动地图…」→ 才 `meta.open()`。`__dbg.frameTimes` 记前 12 帧渲染耗时，`perf_boot` 会带出来。
+- 界面验收脚本 `node tools/ui_check.mjs <站点根>`：走一遍「门户 → 选玩法 → 选行动 → 部署链接 → 游戏内浮层选中同一场行动」，输出卡片状态、解锁逻辑和截图到 `shots/ui-*.png`。
 
 ## 手感（2026-11-12 打磨）
 
