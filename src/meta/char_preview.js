@@ -6,7 +6,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const TARGET_H = 1.78;          // 统一身高，和 ops/chars.html 一致
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const fileOf = (name) => `/models/characters/${name}`;
+// 站点可能在子路径下（codebn.cn/zero/），模型地址要跟着 base 拼，不能写死站点根
+const fileOf = (name) => `${import.meta.env.BASE_URL || '/'}models/characters/${name}`;
 
 // 缩略图缓存：file → dataURL，一个页面生命周期内只渲一次
 const thumbCache = new Map();

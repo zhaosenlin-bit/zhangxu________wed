@@ -2,14 +2,46 @@
 
 # 零号码头 DOCK ZERO
 
-浏览器里的第一人称射击学习项目：一张码头地图、三个时段、五个区块的肃清循环，外加局域网联机与排行榜。
+浏览器里的第一人称射击学习项目：一张码头地图、四个时段、五个区块的肃清循环，外加局域网联机与排行榜。
 技术栈只有 three.js 与 Vite，几何体、材质、特效和音效基本都在代码里生成。
 
+**作品：AI 四小只** · 在线试玩 <https://codebn.cn/zero/> · 源码 <https://github.com/zhaosenlin-bit/zhangxu________wed>
+
+[![CI](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/ci.yml/badge.svg)](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/ci.yml)
+[![Pages](https://github.com/zhaosenlin-bit/zhangxu________wed/actions/workflows/pages.yml/badge.svg)](https://zhaosenlin-bit.github.io/zhangxu________wed/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![three.js](https://img.shields.io/badge/three.js-r187-000000.svg)](https://threejs.org/)
+[![Vite](https://img.shields.io/badge/vite-8-646CFF.svg)](https://vite.dev/)
+[![Node](https://img.shields.io/badge/node-%5E20.19%20%7C%7C%20%3E%3D22.12-339933.svg)](https://nodejs.org/)
+[![平台](https://img.shields.io/badge/platform-Windows%20%7C%20Web-EAEAEA.svg)](https://github.com/zhaosenlin-bit/zhangxu________wed/releases)
 
 <img src="docs/images/hero-night.jpg" width="900" alt="雨后的夜晚，集装箱堆场，仓库屋顶亮着 DOCK 0 的灯牌">
 
 </div>
+
+---
+
+## 目录
+
+| 章节 | 内容 |
+|---|---|
+| [在线预览](#在线预览) | GitHub Pages 上的可直接访问地址 |
+| [线上发布形态（codebn.cn）](#线上发布形态codebncn) | 主发布形态与部署入口 |
+| [一、这个仓库是什么](#一这个仓库是什么) | 组成、目录、约定 |
+| [二、环境要求](#二环境要求) | Node、浏览器、显卡要求 |
+| [三、本地运行](#三本地运行) | 开发、构建、独立显卡设置 |
+| [四、局域网联机服务](#四局域网联机服务) | 房间与中继 |
+| [五、页面与路由](#五页面与路由) | 各页面路径 |
+| [六、部署](#六部署) | 四种部署方案 |
+| [七、目录结构](#七目录结构) | 每个目录干什么 |
+| [九、常见问题](#九常见问题) | 卡顿、加载、帧率 |
+| [十、素材与许可](#十素材与许可) | 第三方素材清单 |
+| [十一、交付说明](#十一交付说明) | 验收数据与交付物 |
+
+社区文件：[贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) ·
+[安全问题反馈](SECURITY.md) · [更新记录](CHANGELOG.md) · [第三方许可](THIRD_PARTY_NOTICES.md) ·
+[素材来源](public/assets/README.md) · [排行榜服务文档](server/README.md) ·
+[codebn.cn 部署手册](deploy/DEPLOY-codebn.md)
 
 ---
 

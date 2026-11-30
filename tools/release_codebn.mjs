@@ -27,7 +27,10 @@ const arg = (name, def) => {
 const flag = (name) => args.includes(`--${name}`);
 
 const BASE = arg('base', '/zero/');
-const BOARD = arg('board', 'https://codebn.cn/zero-api');
+// 默认用同源的相对地址：官网把排行榜反代到同一个域名下的 /zero-api/，
+// 这样换域名、换端口都不用重新打包，也不会撞上跨域。
+// 桌面版不在官网域名下，要指线上服务时显式传绝对地址。
+const BOARD = arg('board', '/zero-api');
 const OUT = arg('out', 'release');
 const DIST = arg('outdir', 'dist');
 const skipBuild = flag('skip-build');

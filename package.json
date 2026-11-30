@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "零号码头 DOCK ZERO：浏览器里的 FPS 学习案例，three.js 加 Vite",
   "license": "MIT",
+  "author": "AI 四小只",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaosenlin-bit/zhangxu________wed.git"
@@ -25,7 +26,11 @@
     "build": "vite build",
     "postbuild": "node tools/ops_entry.mjs",
     "preview": "vite preview",
-    "release:codebn": "node tools/release_codebn.mjs --base=/zero/ --board=https://codebn.cn/zero-api",
+    "test": "node server/smoke.mjs",
+    "check:conventions": "node tools/check_conventions.mjs",
+    "verify:dist": "node tools/verify_dist.mjs",
+    "verify": "npm run build -- --base=/zero/ && npm run test && node tools/release_codebn.mjs --skip-build --base=/zero/ --board=/zero-api && npm run verify:dist && npm run check:conventions",
+    "release:codebn": "node tools/release_codebn.mjs --base=/zero/ --board=/zero-api",
     "release:desktop": "node tools/release_codebn.mjs --base=/ --outdir=dist-local --board=https://codebn.cn/zero-api && npm --prefix desktop run dist",
     "serve:dist": "node tools/serve_dist.mjs"
   },
