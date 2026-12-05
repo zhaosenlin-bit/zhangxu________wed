@@ -105,7 +105,41 @@
   </div>
 </div>
 <div id="cross"></div>
-<div id="loading">正在加载…</div>
+<div id="loading">正在加载…<div style="margin-top:8px;font-size:11px;opacity:.6">首次打开需下载 3D 引擎与模型，请稍候</div></div>
+
+<script>
+// 任一 3D 引擎脚本请求失败都会让模块图中断：页面会一直停在「正在加载」，且没有任何提示。
+// 这里补上失败提示与重试入口，避免用户对着黑屏等待。
+(function () {
+  var shown = false;
+  function fail(msg) {
+    if (shown || window.__viewerBooted) return;
+    shown = true;
+    var el = document.getElementById('loading');
+    if (!el) return;
+    el.style.display = 'grid';
+    el.style.opacity = '1';
+    el.innerHTML = '<div style="text-align:center;line-height:1.9;font-size:13px;max-width:420px">' +
+      '<div style="color:#ff8a8a;font-size:15px;margin-bottom:8px">加载失败</div>' +
+      '<div>' + msg + '</div>' +
+      '<div style="margin-top:14px"><button id="retry-btn" style="cursor:pointer;padding:7px 18px;border-radius:6px;border:1px solid #5ee0a0;background:transparent;color:#5ee0a0;font-size:13px">重新加载</button></div>' +
+      '</div>';
+    var btn = document.getElementById('retry-btn');
+    if (btn) btn.onclick = function () { location.reload(); };
+  }
+  window.addEventListener('error', function (e) {
+    if (e.target && e.target.tagName === 'SCRIPT') {
+      fail('3D 引擎脚本没有下载完成，通常是网络不稳定。点击下方按钮重试。');
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function () {
+    fail('3D 引擎初始化失败。点击下方按钮重试。');
+  });
+  setTimeout(function () {
+    fail('已等待 25 秒仍未开始加载模型，可能是网络较慢或连接中断。可以再等一会，或点击下方按钮重新加载。');
+  }, 25000);
+})();
+</script>
 
 <script type="importmap">
 {
@@ -117,6 +151,7 @@
 </script>
 
 <script type="module">
+window.__viewerBooted = true;
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
