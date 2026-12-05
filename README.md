@@ -35,6 +35,8 @@
 
 > **带宽紧张时可追加 `?nophoto`**：`https://zhaosenlin-bit.github.io/zhangxu________wed/fps/?nophoto` 会跳过约 2.3 MB 的照片级贴图，材质回退为程序化贴图，画面细节略减但玩法完整。已实测该模式可正常进入关卡、无报错。
 
+> **线上线路不稳定时，改用本地演示。** `github.io` 在国内的吞吐波动很大，实测同一地址在不同时段介于 190 KB/s 与 3 KB/s 之间。现场答辩、评审这类不能出错的场合，建议用仓库根目录的 `start-demo.bat` 在本地启动（见第三节「Windows 一键启动」），完全不依赖公网，页面加载从分钟级降到秒级。
+
 > **联机说明**：多人玩法依赖 `server/lan.js` 的 WebSocket 中继。GitHub Pages 只托管静态文件，因此线上站点仅支持单人模式；需联机时按第四节的「局域网服务」在本机或服务器启动。
 
 ---
@@ -97,6 +99,16 @@ npm run build -- --base=/zhangxu________wed/
 ```
 
 > Windows 用 Git Bash 执行上面这条命令时，Git Bash 会把 `/zhangxu________wed/` 当成本机路径转换（变成 `D:/.../zhangxu________wed/`）。加 `MSYS_NO_PATHCONV=1` 前缀即可：`MSYS_NO_PATHCONV=1 npm run build -- --base=/zhangxu________wed/`。PowerShell 与 CMD 无此问题。
+
+### Windows 一键启动（演示用）
+
+仓库根目录的 `start-demo.bat` 面向「现场演示」场景：双击即可启动，不依赖公网，也不需要再敲命令。
+
+前置条件只有两个：已安装 Node.js 20+，且已经执行过 `npm run build`（`dist/` 存在）。
+
+脚本会依次检查 Node、`dist/`、8300 端口占用，任一不满足就打印具体原因并停下，不会出现一闪而过的黑窗。检查通过后启动服务，并在 3 秒后自动用默认浏览器打开 `http://localhost:8300/`。演示期间**保持窗口不要关闭**，关窗即停服。
+
+局域网内其他设备（教室里的另一台电脑、平板）可直接访问窗口里打印的 `局域网地址`，同一网络即可使用，无需联网。
 
 ---
 
