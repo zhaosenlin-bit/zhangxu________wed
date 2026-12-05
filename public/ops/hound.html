@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Saltline</title><link rel="icon" href="data:,"><link rel="icon" href="data:,">
+<title>Saltline</title><link rel="icon" href="data:,">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
 /* 本地补丁 A（yolo-mini-fps）：ANGLE/D3D11 把 three.js 光照循环里的阴影贴图采样报成编译提示
@@ -21,7 +21,9 @@
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500&family=Barlow+Condensed:wght@400;500;600&display=swap">
+<!-- 本地补丁 D：字体表改成非阻塞加载。原来是阻塞样式表，fonts.googleapis.com 在大陆网络下连不上，
+     浏览器会一直等这条请求超时，等的时候整页不渲染——外面看到的就是黑屏上只有 SALTLINE。 -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500&family=Barlow+Condensed:wght@400;500;600&display=swap">
 <style>
 /* game/ui.css — owned by the Game agent. One deliberate dark look (a game viewport): port-authority signage meets a film title card.
    Sections: tokens · page + boot · HUD · radio · touch controls · menus · panel · motion preferences. */
@@ -317,7 +319,7 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 .toggle[aria-pressed="true"] i { border-color: var(--signal); } .toggle[aria-pressed="true"] i::after { transform: translateX(20px); background: var(--signal); }
 
 /* ---- intro location card ---- */
-.loc-card { position: absolute; left: max(var(--gl), 5.5vw); bottom: calc(28vh + var(--sab)); padding-left: 16px; opacity: 0; transition: opacity .5s; text-shadow: var(--shadow); max-width: calc(100vw - var(--gl) - var(--gr) - 16px); }
+.loc-card { position: absolute; left: max(var(--gl), 5.5vw); bottom: calc(28vh + var(--sab)); padding-left: 16px; opacity: 0; pointer-events: none; transition: opacity .5s; text-shadow: var(--shadow); max-width: calc(100vw - var(--gl) - var(--gr) - 16px); }
 .loc-card i { position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; background: var(--signal); }
 .loc-card b { display: block; font: 700 clamp(19px, 3vw, 34px)/1.05 var(--f-display); letter-spacing: .16em; text-transform: uppercase; }
 .loc-card span { display: block; margin-top: 7px; font: 400 11px/1.4 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--bone-dim); }
@@ -6148,6 +6150,7 @@ vObjP = position; vONrm = normal; vWNrm = normalize(mat3(modelMatrix) * normal);
         <button class="btn" data-act="settings">Settings</button>
         <button class="btn" data-act="controls">Controls</button>
         <button class="btn" data-act="restart">Restart mission</button>
+        <a class="btn btn-hub" href="index.html">选择其他游戏</a>
       </div>
     </section>
 
@@ -6155,7 +6158,7 @@ vObjP = position; vONrm = normal; vWNrm = normalize(mat3(modelMatrix) * normal);
       <div class="m-k">Breacher down</div>
       <h2 class="m-h">Signal lost</h2>
       <dl class="m-stats"><div><dt>Time survived</dt><dd data-f="dead-time">00:00</dd></div><div><dt>Relays cut</dt><dd data-f="dead-relays">0/3</dd></div></dl>
-      <div class="m-actions col"><button class="btn primary" data-act="retry">Retry</button></div>
+      <div class="m-actions col"><button class="btn primary" data-act="retry">Retry</button><a class="btn btn-hub" href="index.html">选择其他游戏</a></div>
     </section>
 
     <section class="m-screen m-card m-debrief" data-s="complete" aria-label="Debrief">
