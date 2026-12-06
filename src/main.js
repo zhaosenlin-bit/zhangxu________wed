@@ -81,6 +81,13 @@ async function boot() {
   };
   hud.showMenu({ mode: 'loading', progress: 0, note: '准备中…' });
   await nextFrame();
+  // 撤离用的直升机（2 MB 的 GLB，meshopt 压过）现在就开始下，和贴图生成并行：
+  // 原来放在 80% 那儿串行等，慢网下这一份模型就能把加载页按上好几分钟。
+  // 读不到就返回 null，进局后不带撤离演出（见 startExtraction）
+  const heliPromise = loadHeli().catch((e) => {
+    console.warn('[boot] 直升机没加载起来，这次不带撤离演出', e);
+    return null;
+  });
   const texgen = new TexGen(renderer);
   texgen.scale = lite ? 0.5 : 1;
   const mats = new Materials(texgen, pipeline);
@@ -108,14 +115,8 @@ async function boot() {
   hud.showMenu({ mode: 'loading', progress: 0.8, note: '载入撤离直升机…' });
   await nextFrame();
 
-  // 撤离用的直升机：2 MB 的 GLB（meshopt 压过），和关卡一起在加载页里读完，免得开局时卡一下。
-  // 读不到就不带直升机进局：撤离时直接结算，总比整页卡在 80% 强
-  let heli = null;
-  try {
-    heli = await loadHeli();
-  } catch (e) {
-    console.warn('[boot] 直升机没加载起来，这次不带撤离演出', e);
-  }
+  // 最多再等 6 秒：模型到点还没下完就先进局，下完了再挂上去（撤离是打完才用得到）
+  const heli = await Promise.race([heliPromise, new Promise((r) => setTimeout(r, 6000))]);
 
   const input = new Input(canvas);
   // 触屏：request() 不必等指针锁定（手机上根本没有），直接进局
@@ -131,6 +132,8 @@ async function boot() {
   window.addEventListener('resize', resize);
   resize();
   const game = new Game({ pipeline, scene, fxScene, camera, mats, sky, level, input, hud, audio, resize, settings, profile, mission, heli });
+  // 上面等到超时的，模型在后台继续下；到了就挂进 game，撤离时（startExtraction 里懒建）照样用得上
+  if (!heli) heliPromise.then((h) => { if (h) game.heli = h; });
   // 触屏面板挂在 HUD 层里：菜单打开时跟着 HUD 一起收起，也不会在暂停菜单上接手指
   if (touch) {
     const pad = new TouchControls(input, { player: () => game.player, onPause: () => game.pause() });
