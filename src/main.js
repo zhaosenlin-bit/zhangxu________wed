@@ -108,8 +108,14 @@ async function boot() {
   hud.showMenu({ mode: 'loading', progress: 0.8, note: '载入撤离直升机…' });
   await nextFrame();
 
-  // 撤离用的直升机：5.6 MB 的 GLB，和关卡一起在加载页里读完，免得开局时卡一下
-  const heli = await loadHeli();
+  // 撤离用的直升机：2 MB 的 GLB（meshopt 压过），和关卡一起在加载页里读完，免得开局时卡一下。
+  // 读不到就不带直升机进局：撤离时直接结算，总比整页卡在 80% 强
+  let heli = null;
+  try {
+    heli = await loadHeli();
+  } catch (e) {
+    console.warn('[boot] 直升机没加载起来，这次不带撤离演出', e);
+  }
 
   const input = new Input(canvas);
   // 触屏：request() 不必等指针锁定（手机上根本没有），直接进局

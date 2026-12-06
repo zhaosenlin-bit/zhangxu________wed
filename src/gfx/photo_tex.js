@@ -54,7 +54,7 @@ export function loadPhotoSets(gen) {
   const base = import.meta.env?.BASE_URL || '/';
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(TIMEOUT) : null;
   const jobs = [];
-  for (const name of SETS) for (const kind of Object.keys(KINDS)) jobs.push(decode(`${base}${DIR}/${name}/${name}_${kind}_1k.jpg`, size, signal));
+  for (const name of SETS) for (const kind of Object.keys(KINDS)) jobs.push(decode(`${base}${DIR}/${name}/${name}_${kind}_1k.webp`, size, signal));
   return Promise.allSettled(jobs).then((done) => {
     const bad = done.find((r) => r.status === 'rejected');
     if (bad) {

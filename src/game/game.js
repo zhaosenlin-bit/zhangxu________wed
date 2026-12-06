@@ -611,6 +611,8 @@ export class Game {
   // 撤离：清完全部区域后小队登机。这一段不放玩家操作，镜头由 flight.js 控
   startExtraction() {
     if (this.state === 'extract' || this.finished) return;
+    // 直升机没读进来（模型下载失败）时没有登机演出可放，直接结算，别把局面卡在撤离状态
+    if (!this.heli) return this.finishMission();
     this.state = 'extract';
     this.weapons.setVisible(false);
     this.hud.layer?.setAttribute('data-cine', '');

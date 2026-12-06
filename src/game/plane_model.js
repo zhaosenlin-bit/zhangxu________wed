@@ -3,6 +3,7 @@
 // 并按三角形重心把主旋翼切出来单独挂到一个枢轴上，起飞时只转旋翼，不动机身。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const SRC = `${import.meta.env.BASE_URL}models/plane.glb`;
 // 模型长 1.105 单位：放大 11.5 倍 → 机身 12.7 米、旋翼直径 11.4 米，
@@ -16,7 +17,11 @@ const HUB = { x: 0.018, z: 0.127 };
 const ROTOR_R = 0.58;
 
 export async function loadHeli() {
-  const gltf = await new GLTFLoader().loadAsync(SRC);
+  // 模型走 EXT_meshopt_compression 压过（5.8 MB → 2.0 MB），解码器用 three 自带的那份，
+  // wasm 内嵌在模块里，不需要另外下发解码文件
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(SRC);
   const src = gltf.scene;
   src.updateMatrixWorld(true);
 

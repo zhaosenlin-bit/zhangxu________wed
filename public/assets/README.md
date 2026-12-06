@@ -5,7 +5,7 @@
 | 目录 | 内容 | 来源 | 许可 | 署名 | 下载日期 |
 |---|---|---|---|---|---|
 | `anim/mesh2motion/` | 19 个人形动作 GLB，合计 1.21 MB：持枪待机、走、跑、开火、换弹，左右侧移、后退、蹲姿待机、蹲走、谨慎行走、受伤待机，受击三种，死亡四种 | GitHub 仓库 Mesh2Motion/mesh2motion-app，提交 `5d6918ef67203e68c661b3e32e8e8f227bfd953e`，目录 `static/assets/human/animations/` | CC0（该提交的 README「Licenses」一节：模型、骨架、动作都是 CC0） | 不需要 | 2026-11-12 |
-| `tex/polyhaven/<材质>/` | 5 套 1k PBR 贴图，每套 `diff`、`nor_gl`、`arm` 三张 JPG，合计 9.78 MB：`asphalt_04`、`concrete_floor_damaged_01`、`concrete_wall_008`、`container_side`、`corrugated_iron_02` | Poly Haven，文件地址取自 `https://api.polyhaven.com/files/<材质>` | CC0（许可页 `https://polyhaven.com/license`） | 不需要 | 2026-11-12 |
+| `tex/polyhaven/<材质>/` | 5 套 1k PBR 贴图，每套 `diff`、`nor_gl`、`arm` 三张：游戏里用到的 4 套（`asphalt_04`、`concrete_floor_damaged_01`、`concrete_wall_008`、`container_side`）转成 WebP，合计 1.27 MB；未接入的 `corrugated_iron_02` 仍是原 JPG | Poly Haven，文件地址取自 `https://api.polyhaven.com/files/<材质>` | CC0（许可页 `https://polyhaven.com/license`） | 不需要 | 2026-11-12 |
 
 ## 状态
 
