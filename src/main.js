@@ -39,8 +39,12 @@ hud.layer.toggleAttribute('data-touch', touch);
 // 省内存档：开发服务器上后台打开的标签页（agent 开的验收页）或地址带 ?lite 时启用。
 // 贴图和阴影图边长减半，画质从「低」起步（不下雨、不画海面和倒影）。地址带 ?full 强制关掉
 const query = new URLSearchParams(location.search);
+// 网络很差时也自动进这一档：省流量模式，或 2G/3G 档。照片贴图会改走 512 缩档，
+// 下载量从 1.3 MB 降到 0.16 MB，不用在弱网下等满整批超时。Safari 没有 connection 对象，按正常处理
+const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+const weakNet = conn.saveData === true || /^(slow-2g|2g|3g)$/.test(conn.effectiveType || '');
 // 验收用的 5184 端口一律按省内存档开（面板里的后台标签页不一定报 hidden）；要看完整画面加 ?full
-const lite = !query.has('full') && (query.has('lite') || touch || (import.meta.env.DEV && (document.visibilityState === 'hidden' || location.port === '5184')));
+const lite = !query.has('full') && (query.has('lite') || touch || weakNet || (import.meta.env.DEV && (document.visibilityState === 'hidden' || location.port === '5184')));
 const settings = new Settings();
 hud.bindSettings?.(settings);
 // 玩家档案（金币、解锁、装备）和这次要打哪一场行动。地址带 ?mission= 就按它来，否则从第一个没通关的行动起
@@ -84,7 +88,9 @@ async function boot() {
   // 撤离用的直升机（2 MB 的 GLB，meshopt 压过）现在就开始下，和贴图生成并行：
   // 原来放在 80% 那儿串行等，慢网下这一份模型就能把加载页按上好几分钟。
   // 读不到就返回 null，进局后不带撤离演出（见 startExtraction）
-  const heliPromise = loadHeli().catch((e) => {
+  // 弱网直接不加载：1.9 MB 在 50 KB/s 下要 38 秒，还会挤占贴图和脚本的带宽。
+  // 撤离演出缺席不影响闯关本身；要完整画面就用 ?full 覆盖
+  const heliPromise = weakNet && !query.has('full') ? Promise.resolve(null) : loadHeli().catch((e) => {
     console.warn('[boot] 直升机没加载起来，这次不带撤离演出', e);
     return null;
   });

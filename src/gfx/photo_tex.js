@@ -51,10 +51,13 @@ function upload(renderer, bitmap, srgb, aniso) {
 export function loadPhotoSets(gen) {
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nophoto')) return Promise.resolve(null);
   const size = Math.max(64, Math.round(SRC * (gen.scale || 1)));
+  // 仓库里每张图有两份规格：1k 原档、512 缩档（体积约为前者 12%）。
+  // 低画质档 / 弱网 / 手机走 512，下载量从 1.3 MB 降到 0.16 MB；其余走 1k。
+  const tag = size >= 768 ? '1k' : '512';
   const base = import.meta.env?.BASE_URL || '/';
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(TIMEOUT) : null;
   const jobs = [];
-  for (const name of SETS) for (const kind of Object.keys(KINDS)) jobs.push(decode(`${base}${DIR}/${name}/${name}_${kind}_1k.webp`, size, signal));
+  for (const name of SETS) for (const kind of Object.keys(KINDS)) jobs.push(decode(`${base}${DIR}/${name}/${name}_${kind}_${tag}.webp`, size, signal));
   return Promise.allSettled(jobs).then((done) => {
     const bad = done.find((r) => r.status === 'rejected');
     if (bad) {
